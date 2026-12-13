@@ -61,7 +61,7 @@ def describir_jugada(b: chess.Board, m: chess.Move) -> str:
 def evaluar_blancas(board: chess.Board) -> int:
     total = sum(v * (len(board.pieces(t, chess.WHITE)) - len(board.pieces(t, chess.BLACK)))
                 for t, v in VALORES.items())
-    return -total if board.uci_variant == "antichess" else total
+    return -total if board.uci_variant in ("giveaway", "suicide", "antichess") else total
 
 
 def evaluar_turno(board: chess.Board) -> int:
