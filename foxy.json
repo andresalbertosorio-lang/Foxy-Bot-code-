@@ -1,0 +1,16 @@
+{
+  "comandos": [
+    {
+      "nombre": "reglas",
+      "descripcion": "Reglas del servidor",
+      "respuesta": "📜 **Reglas**\n1. Respeto ante todo\n2. Sin spam\n3. Diviértete"
+    },
+    {
+      "nombre": "saludo",
+      "descripcion": "Foxy te saluda",
+      "respuestas": ["¡Hola! 🦊", "¡Buenas! ¿Jugamos algo?", "¡Qué gusto verte!"]
+    }
+  ],
+  "palabras": ["zorro", "bosque", "teclado", "montana", "planeta", "guitarra", "castillo", "dragon"],
+  "bola8": ["Sí, sin duda.", "Quizá.", "No lo creo.", "Pregunta más tarde."]
+}
