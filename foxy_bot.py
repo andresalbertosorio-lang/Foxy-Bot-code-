@@ -1,12 +1,12 @@
 """
-Foxy Bot — bot de Discord con 15 juegos (ajedrez, dominó, ahorcado, wordle, uno, solitario y más)
+Foxy Bot — bot de Discord con juegos (ajedrez, dominó y ahorcado)
  - Contra el bot (ELO 100-1000) y multijugador (PvP) con pings
  - 15 modos de juego y retos
  - Entrenador (lecciones, puzzles, consejos) y minijuegos de solitario
 Necesita motor.py, domino.py y ahorcado.py en la misma carpeta.  Token en la variable DISCORD_TOKEN.
 """
 
-# ═══ Módulos incluidos en este archivo (motor, info, domino, ahorcado, juegos) ═══
+# ═══ Módulos incluidos en este archivo ═══
 import sys as _sys
 import types as _types
 
@@ -33,7 +33,7 @@ except Exception:
 # ----------------------------------------------------------------------------
 # DATOS BÁSICOS
 # ----------------------------------------------------------------------------
-ELOS = [100, 200, 400, 600, 800, 1000]
+ELOS = [600, 800, 1000]
 
 NIVELES = {  # azar = prob. de jugada al azar, prof = profundidad, ruido = error en la evaluación
     100:  {"azar": 0.85, "prof": 1, "ruido": 300},
@@ -658,8 +658,8 @@ def tour_movs(b: chess.Board, actual: int, visitadas) -> list:
     'info': r'''"""Foxy Bot: información del proyecto. Ejecuta `python info.py` para verla completa."""
 
 NOMBRE = "Foxy Bot"
-VERSION = "1.2"
-DESCRIPCION = "Foxy Bot: bot de Discord con 15 juegos (ajedrez, dominó, ahorcado, wordle, uno, solitario y más)."
+VERSION = "1.3"
+DESCRIPCION = "Foxy Bot: 15 juegos con 3 dificultades, UNO con bots, economía de Foxcoins, tienda y casino configurables por canal."
 
 ARCHIVO_PRINCIPAL = "foxy_bot.py"
 ARCHIVOS = {
@@ -667,6 +667,7 @@ ARCHIVOS = {
     "motor.py": "Motor de ajedrez, modos de juego y lecciones.",
     "domino.py": "Juego de dominó (2 o 4 jugadores).",
     "ahorcado.py": "Juego del ahorcado (solitario o multijugador).",
+    "economia.py": "Foxcoins, /diario, tienda, inventario, perfil, ranking, casino y /foxy-config.",
     "juegos.py": "12 juegos: wordle, uno, adivina quién, solitario, tres en raya, conecta 4, memoria, trivia, blackjack, mastermind, mayor o menor y buscaminas.",
     "info.py": "Este archivo con la información del bot.",
     "requirements.txt": "Dependencias de Python.",
@@ -756,50 +757,79 @@ COMANDOS = {
         ('reset', 'Restaura la configuración por defecto'),
     ],
     "wordle": [
-        ('jugar', 'Empieza un Wordle nuevo (6 intentos)'),
+        ('jugar', 'Empieza un Wordle (Normal 6 intentos, Difícil 5, Extremo 4)'),
         ('adivinar', 'Prueba una palabra de 5 letras'),
+        ('pista', 'Gasta una 💡 Pista de la tienda para revelar una letra'),
         ('rendirse', 'Revela la palabra y termina'),
     ],
     "tresenraya": [
-        ('jugar', 'Juega al tres en raya (sin rival, juegas contra el bot)'),
+        ('jugar', 'Normal: el bot falla a veces. Difícil: perfecto. Extremo: perfecto y empieza él'),
     ],
     "conecta4": [
-        ('jugar', 'Juega al conecta 4 (sin rival, juegas contra el bot)'),
+        ('jugar', 'Normal: bot básico. Difícil: piensa 4 jugadas. Extremo: piensa 6'),
     ],
     "memoria": [
-        ('jugar', 'Encuentra las 8 parejas con el menor número de movimientos'),
+        ('jugar', 'Normal: 8 parejas. Difícil: 10 parejas. Extremo: 12 parejas y menos tiempo'),
     ],
     "trivia": [
-        ('jugar', 'Responde preguntas de cultura general'),
+        ('jugar', 'Normal: 20 s. Difícil: preguntas duras y 15 s. Extremo: 8 s y 3 vidas'),
     ],
     "blackjack": [
-        ('jugar', 'Una partida de blackjack contra la casa'),
+        ('jugar', 'Normal: casa en 17. Difícil: pide con 17 blando. Extremo: casa en 18 y gana empates'),
     ],
     "mastermind": [
-        ('nuevo', 'Empieza un código nuevo (10 intentos)'),
-        ('probar', 'Prueba un código de 4 letras (R N V A M Y)'),
+        ('nuevo', 'Normal: 4 casillas. Difícil: 5. Extremo: 5, 7 colores y 7 intentos'),
+        ('probar', 'Prueba un código (letras de colores)'),
     ],
     "mayormenor": [
-        ('jugar', 'Adivina si la siguiente carta es mayor o menor (el empate pierde)'),
+        ('jugar', 'Normal: 8 aciertos seguidos. Difícil: 12. Extremo: 16 con 10 s por jugada'),
     ],
     "buscaminas": [
-        ('nuevo', 'Genera un tablero de buscaminas con spoilers'),
+        ('nuevo', 'Normal: 12 minas. Difícil: 16. Extremo: 22'),
+        ('abrir', 'Abre una casilla (ejemplo: C4)'),
+        ('bandera', 'Pon o quita una bandera (ejemplo: C4)'),
     ],
     "quien": [
-        ('nuevo', 'El bot piensa un animal; tienes 8 preguntas'),
+        ('nuevo', 'Normal: 8 preguntas. Difícil: 5. Extremo: 3'),
         ('preguntar', 'Haz una pregunta de sí o no'),
         ('adivinar', 'Di qué animal es'),
     ],
     "solitario": [
-        ('nuevo', 'Reparte un solitario nuevo'),
-        ('robar', 'Roba una carta del mazo al descarte'),
+        ('nuevo', 'Normal: robas 1. Difícil: robas 3. Extremo: robas 3 y una sola pasada'),
+        ('robar', 'Roba cartas del mazo al descarte'),
         ('mover', 'Mueve una o varias cartas'),
     ],
     "uno": [
-        ('crear', 'Abre una mesa de UNO'),
+        ('crear', 'Abre una mesa de UNO (Normal 7 cartas, Difícil 10, Extremo 14)'),
     ],
     "juegos": [
         ('lista', 'Muestra todos los juegos disponibles'),
+    ],
+    "casino": [
+        ('tragaperras', 'Gira 3 rodillos. Tres iguales pagan hasta x80'),
+        ('ruleta', 'Apuesta a color, paridad, mitad o a un número (paga x36)'),
+        ('moneda', 'Cara o cruz: pagas x1.9 si aciertas'),
+        ('dados', 'Tú contra la casa con 2 dados: el más alto gana x1.9, el empate se devuelve'),
+        ('info', 'Tablas de pago y tu saldo'),
+    ],
+    "foxy-config": [
+        ('canal', 'Elige en qué canal funciona cada cosa (sin canal = en todos)'),
+        ('ver', 'Muestra la configuración actual'),
+        ('recompensas', 'Activa o desactiva las monedas por ganar partidas'),
+        ('multiplicador', 'Multiplica las monedas que dan los juegos (0.1 a 10)'),
+        ('apuesta-maxima', 'Límite de apuesta en el casino'),
+        ('dar', 'Da monedas a alguien (administración)'),
+        ('quitar', 'Quita monedas a alguien (administración)'),
+    ],
+    "(economía, comandos sueltos)": [
+        ('balance', 'Mira tus monedas o las de otra persona'),
+        ('diario', 'Reclama tu recompensa diaria (sube con tu racha)'),
+        ('ranking', 'Los 10 más ricos del servidor'),
+        ('dar', 'Regala monedas a otra persona (5% de impuesto)'),
+        ('perfil', 'Tu tarjeta de jugador de Foxy Bot'),
+        ('tienda', 'Gasta tus monedas en objetos, títulos y mejoras'),
+        ('inventario', 'Mira lo que has comprado'),
+        ('usar', 'Usa un objeto de tu inventario'),
     ],
 }
 
@@ -819,6 +849,595 @@ def texto():
 if __name__ == "__main__":
     print(texto())
 ''',
+    'economia': r'''"""Foxy Bot — economía: monedas, tienda, casino, perfil y configuración por servidor."""
+import io
+import json
+import os
+import random
+import time
+from typing import Optional
+
+import discord
+from discord import app_commands
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except Exception:
+    Image = ImageDraw = ImageFont = None
+
+DATA_DIR = os.environ.get("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
+ARCHIVO = os.path.join(DATA_DIR, "foxy_economia.json")
+MONEDA = "🦊"
+NOMBRE = "Foxcoins"
+NARANJA = discord.Color.orange()
+MULT_NIV = {"normal": 1, "dificil": 2, "extremo": 3}
+
+CFG_DEF = {"casino": None, "tienda": None, "juegos": None, "anuncios": None,
+           "recompensas": True, "mult": 1.0, "max_apuesta": 5000}
+
+ITEMS = {
+    "booster": {"n": "⚡ Doble recompensa (30 min)", "p": 300, "d": "Duplica las monedas que ganes jugando durante 30 minutos."},
+    "cofre": {"n": "🎁 Cofre sorpresa", "p": 150, "d": "Ábrelo con /usar para ganar entre 50 y 400 monedas."},
+    "pista": {"n": "💡 Pista de Wordle", "p": 120, "d": "Revela una letra de tu Wordle con /wordle pista."},
+    "escudo": {"n": "🛡️ Escudo del casino", "p": 400, "d": "Si pierdes una apuesta del casino, te la devuelve (se gasta solo)."},
+    "titulo_zorro": {"n": "🦊 Título «Zorro Astuto»", "p": 800, "d": "Se muestra en tu perfil.", "titulo": "Zorro Astuto"},
+    "titulo_rey": {"n": "👑 Título «Rey del Casino»", "p": 3000, "d": "Se muestra en tu perfil.", "titulo": "Rey del Casino"},
+    "titulo_leyenda": {"n": "🌟 Título «Leyenda de Foxy»", "p": 8000, "d": "El título más raro.", "titulo": "Leyenda de Foxy"},
+    "marco_oro": {"n": "🖼️ Marco dorado", "p": 1500, "d": "Tu tarjeta de perfil con borde de oro.", "marco": True},
+}
+
+_datos = None
+
+
+def _cargar():
+    global _datos
+    if _datos is None:
+        try:
+            with open(ARCHIVO, encoding="utf-8") as f:
+                _datos = json.load(f)
+        except Exception:
+            _datos = {"g": {}}
+    return _datos
+
+
+def guardar():
+    try:
+        tmp = ARCHIVO + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_cargar(), f, ensure_ascii=False)
+        os.replace(tmp, ARCHIVO)
+    except Exception:
+        pass
+
+
+def srv(gid):
+    s = _cargar()["g"].setdefault(str(gid), {"cfg": {}, "u": {}})
+    for k, v in CFG_DEF.items():
+        s["cfg"].setdefault(k, v)
+    return s
+
+
+def cfg(gid):
+    return srv(gid)["cfg"]
+
+
+def usr(gid, uid):
+    u = srv(gid)["u"].setdefault(str(uid), {})
+    for k, v in {"m": 100, "xp": 0, "ult": 0, "racha": 0, "inv": {}, "tit": None, "marco": False, "boost": 0,
+                 "jugadas": 0, "ganadas": 0, "casino": 0}.items():
+        u.setdefault(k, v if not isinstance(v, dict) else {})
+    return u
+
+
+def nivel_de(xp):
+    return int((xp / 60) ** 0.5) + 1
+
+
+def saldo(gid, uid):
+    return usr(gid, uid)["m"]
+
+
+def fmt(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+async def canal_ok(inter, tipo):
+    """True si el comando puede usarse en este canal según la configuración del servidor."""
+    if inter.guild_id is None:
+        return True
+    ch = cfg(inter.guild_id).get(tipo)
+    if ch and inter.channel_id != ch and getattr(inter.channel, "parent_id", None) != ch:
+        await inter.response.send_message(f"{MONEDA} Este comando solo se usa en <#{ch}>.", ephemeral=True)
+        return False
+    return True
+
+
+def premio_txt(gid, uid, juego, nivel="normal", base=50):
+    """Registra una victoria, paga monedas según la dificultad y devuelve el texto para el mensaje final."""
+    if not gid or uid < 0:
+        return ""
+    u = usr(gid, uid)
+    c = cfg(gid)
+    u["jugadas"] += 1
+    u["ganadas"] += 1
+    antes = nivel_de(u["xp"])
+    u["xp"] += 10 * MULT_NIV.get(nivel, 1)
+    texto = ""
+    if c["recompensas"]:
+        mult = MULT_NIV.get(nivel, 1) * c["mult"]
+        extra = ""
+        if u["boost"] > time.time():
+            mult *= 2
+            extra = " ⚡"
+        monto = max(1, int(base * mult))
+        u["m"] += monto
+        texto = f"{MONEDA} **+{fmt(monto)}** {NOMBRE}{extra}"
+    despues = nivel_de(u["xp"])
+    if despues > antes:
+        bono = 100 * despues
+        u["m"] += bono
+        texto += f"\n🆙 **¡Subiste al nivel {despues}!** (+{fmt(bono)} {MONEDA})"
+    guardar()
+    return texto
+
+
+def derrota(gid, uid):
+    if gid and uid >= 0:
+        u = usr(gid, uid)
+        u["jugadas"] += 1
+        u["xp"] += 2
+        guardar()
+
+
+async def anunciar(cliente, gid, texto):
+    ch = cfg(gid).get("anuncios")
+    if ch and cliente:
+        canal = cliente.get_channel(ch)
+        if canal:
+            try:
+                await canal.send(texto)
+            except Exception:
+                pass
+
+
+# ------------------------------------------------------------------ comandos básicos
+def _emb(t, d="", color=NARANJA):
+    return discord.Embed(title=t, description=d, color=color)
+
+
+@app_commands.command(name="balance", description="Mira tus monedas o las de otra persona")
+@app_commands.guild_only()
+async def cmd_balance(inter: discord.Interaction, usuario: Optional[discord.Member] = None):
+    m = usuario or inter.user
+    u = usr(inter.guild_id, m.id)
+    await inter.response.send_message(embed=_emb(
+        f"{MONEDA} Cartera de {m.display_name}",
+        f"**{fmt(u['m'])}** {NOMBRE}\nNivel **{nivel_de(u['xp'])}** · {u['ganadas']} victorias"
+        + (f"\nTítulo: **{u['tit']}**" if u["tit"] else "")))
+
+
+@app_commands.command(name="diario", description="Reclama tu recompensa diaria (sube con tu racha)")
+@app_commands.guild_only()
+async def cmd_diario(inter: discord.Interaction):
+    u = usr(inter.guild_id, inter.user.id)
+    ahora = time.time()
+    if ahora - u["ult"] < 20 * 3600:
+        falta = int(20 * 3600 - (ahora - u["ult"]))
+        return await inter.response.send_message(f"⏳ Vuelve en **{falta // 3600} h {falta % 3600 // 60} min**.", ephemeral=True)
+    u["racha"] = u["racha"] + 1 if ahora - u["ult"] < 44 * 3600 and u["ult"] else 1
+    bono = 150 + min(u["racha"], 7) * 25
+    u["m"] += bono
+    u["ult"] = ahora
+    guardar()
+    await inter.response.send_message(embed=_emb("🎁 Recompensa diaria", f"+**{fmt(bono)}** {MONEDA}\nRacha: **{u['racha']}** días (hasta 7 sube el bono)"))
+
+
+@app_commands.command(name="ranking", description="Los 10 más ricos del servidor")
+@app_commands.guild_only()
+async def cmd_ranking(inter: discord.Interaction):
+    us = srv(inter.guild_id)["u"]
+    top = sorted(us.items(), key=lambda kv: kv[1].get("m", 0), reverse=True)[:10]
+    medallas = ["🥇", "🥈", "🥉"] + ["▫️"] * 7
+    filas = [f"{medallas[i]} <@{uid}> · **{fmt(d.get('m', 0))}** {MONEDA}" for i, (uid, d) in enumerate(top)]
+    await inter.response.send_message(embed=_emb("🏆 Ranking de Foxy", "\n".join(filas) or "Todavía no hay nadie."),
+                                      allowed_mentions=discord.AllowedMentions.none())
+
+
+@app_commands.command(name="dar", description="Regala monedas a otra persona (5% de impuesto)")
+@app_commands.guild_only()
+async def cmd_dar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 10, 100000]):
+    if usuario.bot or usuario.id == inter.user.id:
+        return await inter.response.send_message("Elige a otra persona.", ephemeral=True)
+    u = usr(inter.guild_id, inter.user.id)
+    if u["m"] < cantidad:
+        return await inter.response.send_message("No tienes tantas monedas.", ephemeral=True)
+    u["m"] -= cantidad
+    recibe = int(cantidad * 0.95)
+    usr(inter.guild_id, usuario.id)["m"] += recibe
+    guardar()
+    await inter.response.send_message(f"{MONEDA} Enviaste **{fmt(recibe)}** a {usuario.mention} (impuesto 5%).")
+
+
+def perfil_imagen(nombre, u):
+    lvl = nivel_de(u["xp"])
+    im = Image.new("RGB", (520, 230), "#1e1b4b")
+    d = ImageDraw.Draw(im)
+    borde = "#facc15" if u["marco"] else "#f97316"
+    d.rounded_rectangle([6, 6, 513, 223], 18, outline=borde, width=6 if u["marco"] else 3)
+    f1, f2, f3 = ImageFont.load_default(size=30) if hasattr(ImageFont, "load_default") else None, None, None
+    try:
+        f1, f2, f3 = (ImageFont.truetype("/system/fonts/Roboto-Bold.ttf", s) for s in (30, 20, 16))
+    except Exception:
+        try:
+            f1, f2, f3 = ImageFont.load_default(size=30), ImageFont.load_default(size=20), ImageFont.load_default(size=16)
+        except Exception:
+            f1 = f2 = f3 = ImageFont.load_default()
+    d.ellipse([26, 26, 106, 106], fill="#f97316")
+    d.text((50, 40), (nombre[:1] or "?").upper(), fill="white", font=f1)
+    d.text((124, 26), nombre[:20], fill="white", font=f1)
+    d.text((124, 66), u["tit"] or "Sin título", fill="#fbbf24", font=f2)
+    d.text((26, 130), f"Nivel {lvl}", fill="#e0e7ff", font=f2)
+    d.text((26, 160), f"{fmt(u['m'])} Foxcoins", fill="#fdba74", font=f2)
+    d.text((270, 130), f"Victorias {u['ganadas']}", fill="#e0e7ff", font=f2)
+    d.text((270, 160), f"Partidas {u['jugadas']}", fill="#e0e7ff", font=f2)
+    base, sig = 60 * (lvl - 1) ** 2, 60 * lvl ** 2
+    frac = (u["xp"] - base) / max(1, sig - base)
+    d.rounded_rectangle([26, 196, 494, 208], 6, outline="#6366f1")
+    d.rounded_rectangle([26, 196, 26 + 468 * max(0.02, min(1, frac)), 208], 6, fill="#818cf8")
+    return im
+
+
+@app_commands.command(name="perfil", description="Tu tarjeta de jugador de Foxy Bot")
+@app_commands.guild_only()
+async def cmd_perfil(inter: discord.Interaction, usuario: Optional[discord.Member] = None):
+    m = usuario or inter.user
+    u = usr(inter.guild_id, m.id)
+    e = _emb(f"🦊 Perfil de {m.display_name}")
+    if Image:
+        b = io.BytesIO()
+        perfil_imagen(m.display_name, u).save(b, "PNG")
+        b.seek(0)
+        e.set_image(url="attachment://perfil.png")
+        return await inter.response.send_message(embed=e, file=discord.File(b, filename="perfil.png"))
+    e.description = f"Nivel {nivel_de(u['xp'])} · {fmt(u['m'])} {MONEDA} · {u['ganadas']} victorias"
+    await inter.response.send_message(embed=e)
+
+
+# ------------------------------------------------------------------ tienda e inventario
+class SelectTienda(discord.ui.Select):
+    def __init__(self):
+        super().__init__(placeholder="Elige qué comprar", options=[
+            discord.SelectOption(label=f"{v['n'][:60]} · {fmt(v['p'])}", value=k, description=v["d"][:100]) for k, v in ITEMS.items()])
+
+    async def callback(self, inter):
+        k = self.values[0]
+        it = ITEMS[k]
+        u = usr(inter.guild_id, inter.user.id)
+        if ("titulo" in it and f"{k}" in u["inv"]) or ("marco" in it and u["marco"]):
+            return await inter.response.send_message("Ya tienes eso.", ephemeral=True)
+        if u["m"] < it["p"]:
+            return await inter.response.send_message(f"Te faltan **{fmt(it['p'] - u['m'])}** {MONEDA}.", ephemeral=True)
+        u["m"] -= it["p"]
+        if "marco" in it:
+            u["marco"] = True
+        else:
+            u["inv"][k] = u["inv"].get(k, 0) + 1
+        guardar()
+        await inter.response.send_message(f"✅ Compraste **{it['n']}**. Te quedan **{fmt(u['m'])}** {MONEDA}. Mira `/inventario`.", ephemeral=True)
+
+
+@app_commands.command(name="tienda", description="Gasta tus monedas en objetos, títulos y mejoras")
+@app_commands.guild_only()
+async def cmd_tienda(inter: discord.Interaction):
+    if not await canal_ok(inter, "tienda"):
+        return
+    filas = "\n".join(f"{v['n']} — **{fmt(v['p'])}** {MONEDA}\n_{v['d']}_" for v in ITEMS.values())
+    v = discord.ui.View(timeout=300)
+    v.add_item(SelectTienda())
+    await inter.response.send_message(embed=_emb("🛒 Tienda de Foxy", filas + f"\n\nTienes **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}"), view=v)
+
+
+@app_commands.command(name="inventario", description="Mira lo que has comprado")
+@app_commands.guild_only()
+async def cmd_inventario(inter: discord.Interaction):
+    u = usr(inter.guild_id, inter.user.id)
+    filas = [f"{ITEMS[k]['n']} ×{n}" for k, n in u["inv"].items() if n > 0 and k in ITEMS]
+    if u["marco"]:
+        filas.append("🖼️ Marco dorado (activo)")
+    boost = f"\n⚡ Doble recompensa activo {int((u['boost'] - time.time()) // 60)} min más" if u["boost"] > time.time() else ""
+    await inter.response.send_message(embed=_emb("🎒 Inventario", ("\n".join(filas) or "Vacío. Visita `/tienda`.") + boost
+                                                 + (f"\nTítulo equipado: **{u['tit']}**" if u["tit"] else "")), ephemeral=True)
+
+
+@app_commands.command(name="usar", description="Usa un objeto de tu inventario")
+@app_commands.guild_only()
+@app_commands.choices(objeto=[app_commands.Choice(name=ITEMS[k]["n"][:100], value=k) for k in ("booster", "cofre", "titulo_zorro", "titulo_rey", "titulo_leyenda")])
+async def cmd_usar(inter: discord.Interaction, objeto: app_commands.Choice[str]):
+    u = usr(inter.guild_id, inter.user.id)
+    k = objeto.value
+    if u["inv"].get(k, 0) <= 0:
+        return await inter.response.send_message("No tienes ese objeto.", ephemeral=True)
+    if "titulo" in ITEMS[k]:
+        u["tit"] = ITEMS[k]["titulo"]
+        guardar()
+        return await inter.response.send_message(f"Título equipado: **{u['tit']}**", ephemeral=True)
+    u["inv"][k] -= 1
+    if k == "booster":
+        u["boost"] = max(u["boost"], time.time()) + 1800
+        msg = "⚡ ¡Doble recompensa activada por 30 minutos!"
+    else:
+        premio = random.randint(50, 400)
+        u["m"] += premio
+        msg = f"🎁 El cofre tenía **{premio}** {MONEDA}"
+    guardar()
+    await inter.response.send_message(msg)
+
+
+def gastar_item(gid, uid, k):
+    u = usr(gid, uid)
+    if u["inv"].get(k, 0) > 0:
+        u["inv"][k] -= 1
+        guardar()
+        return True
+    return False
+
+
+# ------------------------------------------------------------------ casino
+casino = app_commands.Group(name="casino", description="Apuesta tus monedas", guild_only=True)
+_ultimo = {}
+SIMBOLOS = [("🍒", 30, 4), ("🍋", 25, 5), ("🔔", 20, 8), ("⭐", 14, 15), ("💎", 8, 30), ("7️⃣", 3, 80)]
+
+
+async def validar_apuesta(inter, apuesta):
+    if not await canal_ok(inter, "casino"):
+        return False
+    if time.time() - _ultimo.get(inter.user.id, 0) < 2:
+        await inter.response.send_message("Despacio, crupier 🦊", ephemeral=True)
+        return False
+    c, u = cfg(inter.guild_id), usr(inter.guild_id, inter.user.id)
+    if apuesta > c["max_apuesta"]:
+        await inter.response.send_message(f"La apuesta máxima aquí es **{fmt(c['max_apuesta'])}** {MONEDA}.", ephemeral=True)
+        return False
+    if apuesta > u["m"]:
+        await inter.response.send_message(f"No tienes tanto. Saldo: **{fmt(u['m'])}** {MONEDA}.", ephemeral=True)
+        return False
+    _ultimo[inter.user.id] = time.time()
+    u["m"] -= apuesta
+    u["casino"] += 1
+    return True
+
+
+def liquidar(gid, uid, apuesta, multiplicador):
+    """Paga la apuesta ya cobrada. Devuelve (ganancia_total, nota)."""
+    u = usr(gid, uid)
+    nota = ""
+    pago = int(apuesta * multiplicador)
+    if pago == 0 and gastar_item(gid, uid, "escudo"):
+        pago, nota = apuesta, "\n🛡️ ¡Tu escudo te devolvió la apuesta!"
+    u["m"] += pago
+    guardar()
+    return pago, nota
+
+
+def slots_tirada():
+    pesos = [s[1] for s in SIMBOLOS]
+    return [random.choices(SIMBOLOS, weights=pesos)[0] for _ in range(3)]
+
+
+def slots_mult(t):
+    a, b, c = (x[0] for x in t)
+    if a == b == c:
+        return t[0][2]
+    if a == b or b == c or a == c:
+        return 1.3
+    return 0
+
+
+def slots_imagen(t, gano):
+    im = Image.new("RGB", (330, 150), "#7f1d1d")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([4, 4, 325, 145], 16, outline="#facc15", width=4)
+    for i, (s, _, _) in enumerate(t):
+        x = 20 + i * 100
+        d.rounded_rectangle([x, 25, x + 90, 125], 10, fill="#fafafa")
+        cx, cy = x + 45, 75
+        if s == "🍒":
+            for dx in (-14, 14):
+                d.ellipse([cx + dx - 14, cy, cx + dx + 14, cy + 28], fill="#dc2626")
+                d.line([cx + dx, cy, cx, cy - 28], fill="#166534", width=4)
+        elif s == "🍋":
+            d.ellipse([cx - 34, cy - 22, cx + 34, cy + 22], fill="#fde047", outline="#ca8a04", width=3)
+        elif s == "🔔":
+            d.polygon([(cx - 28, cy + 22), (cx - 18, cy - 20), (cx, cy - 32), (cx + 18, cy - 20), (cx + 28, cy + 22)], fill="#f59e0b")
+            d.ellipse([cx - 8, cy + 20, cx + 8, cy + 34], fill="#b45309")
+        elif s == "⭐":
+            import math
+            pts = [(cx + (30 if k % 2 == 0 else 13) * math.sin(k * math.pi / 5), cy - (30 if k % 2 == 0 else 13) * math.cos(k * math.pi / 5)) for k in range(10)]
+            d.polygon(pts, fill="#eab308", outline="#a16207")
+        elif s == "💎":
+            d.polygon([(cx, cy - 32), (cx + 30, cy - 6), (cx, cy + 32), (cx - 30, cy - 6)], fill="#22d3ee", outline="#0e7490")
+        else:
+            try:
+                f = ImageFont.truetype("/system/fonts/Roboto-Bold.ttf", 70)
+            except Exception:
+                try:
+                    f = ImageFont.load_default(size=70)
+                except Exception:
+                    f = ImageFont.load_default()
+            d.text((cx - 20, cy - 40), "7", fill="#dc2626", font=f)
+    if gano:
+        d.rounded_rectangle([4, 4, 325, 145], 16, outline="#4ade80", width=6)
+    return im
+
+
+def _archivo(img, nombre):
+    b = io.BytesIO()
+    img.save(b, "PNG")
+    b.seek(0)
+    return discord.File(b, filename=nombre)
+
+
+@casino.command(name="tragaperras", description="Gira 3 rodillos. Tres iguales pagan hasta x80")
+@app_commands.describe(apuesta="Monedas a apostar (mínimo 10)")
+async def casino_slots(inter: discord.Interaction, apuesta: app_commands.Range[int, 10, 1000000]):
+    if not await validar_apuesta(inter, apuesta):
+        return
+    t = slots_tirada()
+    mult = slots_mult(t)
+    pago, nota = liquidar(inter.guild_id, inter.user.id, apuesta, mult)
+    linea = " ".join(x[0] for x in t)
+    res = f"🎉 ¡Ganas **{fmt(pago)}** {MONEDA}! (x{mult})" if pago > apuesta else ("😿 Perdiste la apuesta." if not pago else f"Recuperas {fmt(pago)}.")
+    e = _emb("🎰 Tragaperras", f"{linea}\n\n{res}{nota}\nSaldo: **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}")
+    if mult >= 30:
+        await anunciar(inter.client, inter.guild_id, f"🎰 **¡JACKPOT!** {inter.user.mention} ganó **{fmt(pago)}** {MONEDA} en la tragaperras.")
+    if Image:
+        e.set_image(url="attachment://slots.png")
+        return await inter.response.send_message(embed=e, file=_archivo(slots_imagen(t, mult > 0), "slots.png"))
+    await inter.response.send_message(embed=e)
+
+
+ROJOS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+
+
+def ruleta_mult(n, tipo, numero):
+    if tipo == "numero":
+        return 36 if n == numero else 0
+    if n == 0:
+        return 0
+    return 2 if ((tipo == "rojo" and n in ROJOS) or (tipo == "negro" and n not in ROJOS) or (tipo == "par" and n % 2 == 0)
+                 or (tipo == "impar" and n % 2 == 1) or (tipo == "bajo" and n <= 18) or (tipo == "alto" and n >= 19)) else 0
+
+
+@casino.command(name="ruleta", description="Apuesta a color, paridad, mitad o a un número (paga x36)")
+@app_commands.choices(tipo=[app_commands.Choice(name=n, value=v) for n, v in
+                            [("🔴 Rojo", "rojo"), ("⚫ Negro", "negro"), ("Par", "par"), ("Impar", "impar"),
+                             ("1-18", "bajo"), ("19-36", "alto"), ("Un número", "numero")]])
+@app_commands.describe(apuesta="Monedas (mínimo 10)", numero="Solo si eliges «Un número» (0-36)")
+async def casino_ruleta(inter: discord.Interaction, apuesta: app_commands.Range[int, 10, 1000000], tipo: app_commands.Choice[str],
+                        numero: Optional[app_commands.Range[int, 0, 36]] = None):
+    if tipo.value == "numero" and numero is None:
+        return await inter.response.send_message("Indica el número (0-36).", ephemeral=True)
+    if not await validar_apuesta(inter, apuesta):
+        return
+    n = random.randint(0, 36)
+    mult = ruleta_mult(n, tipo.value, numero)
+    pago, nota = liquidar(inter.guild_id, inter.user.id, apuesta, mult)
+    color = "🟢" if n == 0 else ("🔴" if n in ROJOS else "⚫")
+    res = f"🎉 ¡Ganas **{fmt(pago)}** {MONEDA}!" if pago > apuesta else "😿 Perdiste la apuesta."
+    e = _emb("🎡 Ruleta", f"La bola cae en {color} **{n}**\n\nApostaste a **{tipo.name}**{f' {numero}' if tipo.value == 'numero' else ''}\n{res}{nota}\n"
+             f"Saldo: **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}")
+    if Image:
+        im = Image.new("RGB", (220, 220), "#064e3b")
+        d = ImageDraw.Draw(im)
+        d.ellipse([10, 10, 210, 210], fill={"🟢": "#16a34a", "🔴": "#dc2626", "⚫": "#111827"}[color], outline="#facc15", width=6)
+        try:
+            f = ImageFont.truetype("/system/fonts/Roboto-Bold.ttf", 90)
+        except Exception:
+            try:
+                f = ImageFont.load_default(size=90)
+            except Exception:
+                f = ImageFont.load_default()
+        d.text((110, 110), str(n), fill="white", font=f, anchor="mm")
+        e.set_image(url="attachment://ruleta.png")
+        return await inter.response.send_message(embed=e, file=_archivo(im, "ruleta.png"))
+    await inter.response.send_message(embed=e)
+
+
+@casino.command(name="moneda", description="Cara o cruz: pagas x1.9 si aciertas")
+@app_commands.choices(lado=[app_commands.Choice(name="Cara", value="cara"), app_commands.Choice(name="Cruz", value="cruz")])
+async def casino_moneda(inter: discord.Interaction, apuesta: app_commands.Range[int, 10, 1000000], lado: app_commands.Choice[str]):
+    if not await validar_apuesta(inter, apuesta):
+        return
+    sale = random.choice(["cara", "cruz"])
+    pago, nota = liquidar(inter.guild_id, inter.user.id, apuesta, 1.9 if sale == lado.value else 0)
+    res = f"🎉 ¡Ganas **{fmt(pago)}** {MONEDA}!" if pago > apuesta else "😿 Perdiste."
+    await inter.response.send_message(embed=_emb("🪙 Cara o cruz", f"Salió **{sale}**\n{res}{nota}\nSaldo: **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}"))
+
+
+@casino.command(name="dados", description="Tú contra la casa con 2 dados: el más alto gana x1.9, el empate se devuelve")
+async def casino_dados(inter: discord.Interaction, apuesta: app_commands.Range[int, 10, 1000000]):
+    if not await validar_apuesta(inter, apuesta):
+        return
+    yo, casa = random.randint(1, 6) + random.randint(1, 6), random.randint(1, 6) + random.randint(1, 6)
+    mult = 1.9 if yo > casa else (1 if yo == casa else 0)
+    pago, nota = liquidar(inter.guild_id, inter.user.id, apuesta, mult)
+    res = "🎉 ¡Ganas!" if mult > 1 else ("🤝 Empate: te devuelvo la apuesta." if mult == 1 else "😿 Gana la casa.")
+    await inter.response.send_message(embed=_emb("🎲 Dados", f"Tú: **{yo}** · Casa: **{casa}**\n{res} {('+' + fmt(pago - apuesta) + ' ' + MONEDA) if pago > apuesta else ''}{nota}\n"
+                                                 f"Saldo: **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}"))
+
+
+@casino.command(name="info", description="Tablas de pago y tu saldo")
+async def casino_info(inter: discord.Interaction):
+    pagos = " · ".join(f"{s}{s}{s} x{m}" for s, _, m in SIMBOLOS)
+    await inter.response.send_message(embed=_emb("🎰 Casino de Foxy", f"Saldo: **{fmt(saldo(inter.guild_id, inter.user.id))}** {MONEDA}\n"
+                                                 f"Apuesta máxima: **{fmt(cfg(inter.guild_id)['max_apuesta'])}**\n\n**Tragaperras:** {pagos}\n"
+                                                 "Dos símbolos iguales: x1.3\n**Ruleta:** color/paridad/mitad x2 · número x36\n"
+                                                 "**Moneda y dados:** x1.9\n**Blackjack:** `/blackjack jugar apuesta:100` (gana x2, blackjack x2.5)"))
+
+
+# ------------------------------------------------------------------ configuración (admins)
+cfg_grupo = app_commands.Group(name="foxy-config", description="Configura economía, casino y canales (Gestionar servidor)",
+                               default_permissions=discord.Permissions(manage_guild=True), guild_only=True)
+TIPOS = [app_commands.Choice(name="Casino", value="casino"), app_commands.Choice(name="Tienda", value="tienda"),
+         app_commands.Choice(name="Juegos", value="juegos"), app_commands.Choice(name="Anuncios (jackpots)", value="anuncios")]
+
+
+@cfg_grupo.command(name="canal", description="Elige en qué canal funciona cada cosa (sin canal = en todos)")
+@app_commands.choices(tipo=TIPOS)
+async def cfg_canal(inter: discord.Interaction, tipo: app_commands.Choice[str], canal: Optional[discord.TextChannel] = None):
+    cfg(inter.guild_id)[tipo.value] = canal.id if canal else None
+    guardar()
+    await inter.response.send_message(f"✅ **{tipo.name}**: " + (f"solo en {canal.mention}" if canal else "en todos los canales"), ephemeral=True)
+
+
+@cfg_grupo.command(name="ver", description="Muestra la configuración actual")
+async def cfg_ver(inter: discord.Interaction):
+    c = cfg(inter.guild_id)
+    f = lambda k: f"<#{c[k]}>" if c[k] else "todos"
+    await inter.response.send_message(embed=_emb("⚙️ Configuración de Foxy", f"🎰 Casino: {f('casino')}\n🛒 Tienda: {f('tienda')}\n🎮 Juegos: {f('juegos')}\n"
+                                                 f"📣 Anuncios: {f('anuncios')}\n💰 Recompensas: {'sí' if c['recompensas'] else 'no'} · "
+                                                 f"Multiplicador: x{c['mult']}\n🎲 Apuesta máxima: {fmt(c['max_apuesta'])}"), ephemeral=True)
+
+
+@cfg_grupo.command(name="recompensas", description="Activa o desactiva las monedas por ganar partidas")
+async def cfg_rec(inter: discord.Interaction, activar: bool):
+    cfg(inter.guild_id)["recompensas"] = activar
+    guardar()
+    await inter.response.send_message(f"✅ Recompensas {'activadas' if activar else 'desactivadas'}.", ephemeral=True)
+
+
+@cfg_grupo.command(name="multiplicador", description="Multiplica las monedas que dan los juegos (0.1 a 10)")
+async def cfg_mult(inter: discord.Interaction, valor: app_commands.Range[float, 0.1, 10.0]):
+    cfg(inter.guild_id)["mult"] = round(valor, 2)
+    guardar()
+    await inter.response.send_message(f"✅ Multiplicador: x{round(valor, 2)}", ephemeral=True)
+
+
+@cfg_grupo.command(name="apuesta-maxima", description="Límite de apuesta en el casino")
+async def cfg_max(inter: discord.Interaction, cantidad: app_commands.Range[int, 10, 10000000]):
+    cfg(inter.guild_id)["max_apuesta"] = cantidad
+    guardar()
+    await inter.response.send_message(f"✅ Apuesta máxima: {fmt(cantidad)}", ephemeral=True)
+
+
+@cfg_grupo.command(name="dar", description="Da monedas a alguien (administración)")
+async def cfg_dar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 1, 10000000]):
+    usr(inter.guild_id, usuario.id)["m"] += cantidad
+    guardar()
+    await inter.response.send_message(f"✅ Diste {fmt(cantidad)} {MONEDA} a {usuario.mention}.", ephemeral=True)
+
+
+@cfg_grupo.command(name="quitar", description="Quita monedas a alguien (administración)")
+async def cfg_quitar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 1, 10000000]):
+    u = usr(inter.guild_id, usuario.id)
+    u["m"] = max(0, u["m"] - cantidad)
+    guardar()
+    await inter.response.send_message(f"✅ Quitaste {fmt(cantidad)} {MONEDA} a {usuario.mention}.", ephemeral=True)
+
+
+def grupos():
+    return [cmd_balance, cmd_diario, cmd_perfil, cmd_ranking, cmd_dar, cmd_tienda, cmd_inventario, cmd_usar, casino, cfg_grupo]
+''',
     'domino': r'''"""
 domino.py v3: dominó de muerte con reglas reales.
 - 2 jugadores (1 contra 1) o 4 (2 contra 2), con bots de 3 dificultades.
@@ -826,6 +1445,7 @@ domino.py v3: dominó de muerte con reglas reales.
 - Estilos de fichas, tiempo de partida y dibujo de la mesa con fichas reales.
 """
 import asyncio
+import economia
 import io
 import json
 import os
@@ -854,7 +1474,7 @@ OPCIONES_BOOL = {
     "estadisticas": "Guardar victorias y ranking",
 }
 DURACIONES = {0: "Sin límite", 10: "Rápida (10 min)", 20: "Normal (20 min)", 40: "Larga (40 min)"}
-DIFICULTADES = {"facil": "Fácil", "medio": "Medio", "dificil": "Difícil"}
+DIFICULTADES = {"medio": "Medio", "dificil": "Difícil"}
 FICHAS = [(a, b) for a in range(7) for b in range(a, 7)]
 
 # ----------------------------------------------------------------------------
@@ -1227,6 +1847,32 @@ def _cerrar(p: Partida):
         partidas.pop((p.gid, u), None)
     if get_cfg(p.gid)["estadisticas"]:
         _registrar(p)
+    try:
+        asyncio.ensure_future(_premiar(p))
+    except Exception:
+        pass
+
+
+async def _premiar(p: Partida):
+    nivel = "normal" if p.dificultad == "medio" else "dificil"
+    hay_bots = any(a and a["bot"] for a in p.asientos)
+    lineas = []
+    for i, a in enumerate(p.asientos):
+        if not a or a["bot"]:
+            continue
+        if isinstance(p.ganador, int) and p.equipo(i) == p.ganador:
+            t = economia.premio_txt(p.gid, a["uid"], "domino", nivel if hay_bots else "normal", 60)
+            if t:
+                lineas.append(f"<@{a['uid']}> {t}")
+        else:
+            economia.derrota(p.gid, a["uid"])
+    if lineas:
+        ch = await _canal(p.canal_id)
+        if ch:
+            try:
+                await ch.send("\n".join(lineas), allowed_mentions=discord.AllowedMentions.none())
+            except Exception:
+                pass
 
 
 # ----------------------------------------------------------------------------
@@ -1710,6 +2356,7 @@ ahorcado.py: ahorcado con imágenes.
   y gana quien adivine la del rival primero.
 """
 import asyncio
+import economia
 import io
 import json
 import os
@@ -1745,8 +2392,7 @@ PALABRAS = {
 }
 CATEGORIAS = {"animales": "🐾 Animales", "comida": "🍕 Comida", "paises": "🌍 Países",
               "objetos": "🔧 Objetos", "naturaleza": "🌿 Naturaleza"}
-LARGOS = {"corta": ("Cortas (hasta 5 letras)", lambda n: n <= 5),
-          "media": ("Medias (6 o 7 letras)", lambda n: 6 <= n <= 7),
+LARGOS = {"media": ("Medias (6 o 7 letras)", lambda n: 6 <= n <= 7),
           "larga": ("Largas (8 letras o más)", lambda n: n >= 8)}
 
 CFG_DEFECTO = {"canal_id": None, "rol_id": None, "max_partidas": 5, "timeout_min": 10, "errores": 6,
@@ -1964,6 +2610,31 @@ def _cerrar(j: Juego):
         partidas.pop((j.gid, u), None)
     if get_cfg(j.gid)["estadisticas"] and j.modo == "multi":
         _registrar(j)
+    try:
+        asyncio.ensure_future(_premiar(j))
+    except Exception:
+        pass
+
+
+async def _premiar(j: Juego):
+    nivel = "normal" if j.max_err >= 7 else ("dificil" if j.max_err == 6 else "extremo")
+    lineas = []
+    for i, a in enumerate(j.asientos):
+        if not a or a["bot"]:
+            continue
+        if j.ganador == i:
+            t = economia.premio_txt(j.gid, a["uid"], "ahorcado", nivel, 40)
+            if t:
+                lineas.append(f"<@{a['uid']}> {t}")
+        elif j.ganador is not None or j.modo == "solo":
+            economia.derrota(j.gid, a["uid"])
+    if lineas:
+        ch = await _canal(j.canal_id)
+        if ch:
+            try:
+                await ch.send("\n".join(lineas), allowed_mentions=discord.AllowedMentions.none())
+            except Exception:
+                pass
 
 
 # ----------------------------------------------------------------------------
@@ -2549,7 +3220,10 @@ def iniciar(cliente):
 conecta 4, memoria, trivia, blackjack, mastermind, mayor o menor y buscaminas."""
 import asyncio
 import io
+import math
 import random
+import re
+import time
 import unicodedata
 from collections import Counter
 from typing import Optional
@@ -2563,6 +3237,8 @@ except Exception:  # sin Pillow se usa texto
     Image = ImageDraw = ImageFont = None
 
 NARANJA = discord.Color.orange()
+import economia
+
 
 
 def norm(s):
@@ -2639,6 +3315,28 @@ class Vista(discord.ui.View):
                 pass
 
 
+class BotonOtra(discord.ui.Button):
+    """«Jugar de nuevo»: se añade a la vista cuando termina una partida."""
+
+    def __init__(self, accion, texto="🔁 Jugar de nuevo", row=4):
+        super().__init__(style=discord.ButtonStyle.success, label=texto, row=row)
+        self.accion = accion
+
+    async def callback(self, inter):
+        await self.accion(inter)
+
+
+class OtraVez(Vista):
+    def __init__(self, uids, accion, texto="🔁 Jugar de nuevo"):
+        super().__init__(uids, timeout=300)
+        self.add_item(BotonOtra(accion, texto, row=0))
+
+
+def fin_vista(v, accion):
+    v.apagar()
+    v.add_item(BotonOtra(accion))
+
+
 async def responder(inter, vista=None, **kw):
     if vista is not None:
         kw["view"] = vista
@@ -2648,6 +3346,68 @@ async def responder(inter, vista=None, **kw):
             vista.msg = await inter.original_response()
         except Exception:
             pass
+
+
+NIV = [app_commands.Choice(name="Normal", value="normal"), app_commands.Choice(name="Difícil", value="dificil"),
+       app_commands.Choice(name="Extremo", value="extremo")]
+NOMBRE_NIV = {"normal": "Normal", "dificil": "Difícil", "extremo": "Extremo"}
+
+
+def nivel(c):
+    return c.value if c else "normal"
+
+
+_EMO = {}
+
+
+def emoji_img(ch, tam):
+    """Emoji a color con la fuente del sistema (Android). Devuelve None si no hay."""
+    if ImageFont is None:
+        return None
+    k = (ch, tam)
+    if k not in _EMO:
+        try:
+            f = ImageFont.truetype("/system/fonts/NotoColorEmoji.ttf", 109)
+            im = Image.new("RGBA", (136, 128), (0, 0, 0, 0))
+            ImageDraw.Draw(im).text((0, 0), ch, font=f, embedded_color=True)
+            _EMO[k] = im.resize((tam, int(tam * 128 / 136)), Image.LANCZOS)
+        except Exception:
+            _EMO[k] = None
+    return _EMO[k]
+
+
+def envolver(d, texto, f, ancho):
+    lineas, linea = [], ""
+    for p in texto.split():
+        prueba = (linea + " " + p).strip()
+        try:
+            w = d.textbbox((0, 0), prueba, font=f)[2]
+        except Exception:
+            w = len(prueba) * 9
+        if w > ancho and linea:
+            lineas.append(linea)
+            linea = p
+        else:
+            linea = prueba
+    return lineas + [linea]
+
+
+async def enviar_img(inter, e, img, nombre, vista=None, editar=False, **kw):
+    """Envía o edita un mensaje con embed + imagen (o solo embed si no hay Pillow)."""
+    if img is not None and Image:
+        e.set_image(url=f"attachment://{nombre}")
+        kw["attachments" if editar else "file"] = [archivo(img, nombre)] if editar else archivo(img, nombre)
+    if vista is not None:
+        kw["view"] = vista
+    if editar:
+        await inter.response.edit_message(embed=e, **kw)
+    else:
+        await inter.response.send_message(embed=e, **kw)
+        if vista is not None:
+            try:
+                vista.msg = await inter.original_response()
+            except Exception:
+                pass
 
 
 # ================================================================== WORDLE
@@ -2666,6 +3426,7 @@ vivir vocal volar votos yates yemas zonas zorro""".split() if len(w) == 5]
 
 wordle = app_commands.Group(name="wordle", description="Adivina la palabra de 5 letras")
 _wordle = {}
+WORDLE_NIV = {"normal": (6, False), "dificil": (5, True), "extremo": (4, True)}
 
 
 def wordle_resultado(secreto, intento):
@@ -2682,12 +3443,24 @@ def wordle_resultado(secreto, intento):
     return "".join(res)
 
 
-def wordle_imagen(intentos):
+def wordle_duro(st, p):
+    """Modo difícil: hay que reutilizar todas las pistas."""
+    for pal, res in st["i"]:
+        for i, r in enumerate(res):
+            if r == "🟩" and p[i] != pal[i]:
+                return f"Modo difícil: la {pal[i].upper()} debe ir en la posición {i + 1}."
+        for l, n in Counter(pal[i] for i, r in enumerate(res) if r in ("🟩", "🟨")).items():
+            if p.count(l) < n:
+                return f"Modo difícil: debes usar la letra {l.upper()}."
+    return None
+
+
+def wordle_imagen(intentos, filas=6):
     cel, gap = 64, 8
-    im = Image.new("RGB", (5 * cel + 6 * gap, 6 * cel + 7 * gap), "#121213")
+    im = Image.new("RGB", (5 * cel + 6 * gap, filas * cel + (filas + 1) * gap), "#121213")
     d = ImageDraw.Draw(im)
     colores = {"🟩": "#538d4e", "🟨": "#b59f3b", "⬛": "#3a3a3c"}
-    for r in range(6):
+    for r in range(filas):
         for c in range(5):
             x, y = gap + c * (cel + gap), gap + r * (cel + gap)
             if r < len(intentos):
@@ -2699,20 +3472,27 @@ def wordle_imagen(intentos):
     return im
 
 
-async def wordle_mostrar(inter, st, titulo, extra=""):
+async def wordle_mostrar(inter, st, titulo, extra="", vista=None):
     e = emb(titulo, extra)
     if Image:
-        e.set_image(url="attachment://wordle.png")
-        await inter.response.send_message(embed=e, file=archivo(wordle_imagen(st["i"]), "wordle.png"))
+        await enviar_img(inter, e, wordle_imagen(st["i"], st["max"]), "wordle.png", vista)
     else:
         e.description = (extra + "\n" + "\n".join(f"{r}  `{p.upper()}`" for p, r in st["i"])).strip()
-        await inter.response.send_message(embed=e)
+        await responder(inter, vista, embed=e)
 
 
-@wordle.command(name="jugar", description="Empieza un Wordle nuevo (6 intentos)")
-async def wordle_jugar(inter: discord.Interaction):
-    st = _wordle[inter.user.id] = {"s": random.choice(PALABRAS5), "i": []}
-    await wordle_mostrar(inter, st, "🟩 Wordle", "Adivina la palabra de 5 letras con `/wordle adivinar`.")
+async def wordle_nuevo(inter, n):
+    mx, duro = WORDLE_NIV[n]
+    st = _wordle[inter.user.id] = {"s": random.choice(PALABRAS5), "i": [], "max": mx, "hard": duro, "n": n}
+    await wordle_mostrar(inter, st, f"🟩 Wordle · {NOMBRE_NIV[n]}",
+                         f"{mx} intentos" + (" · **debes reutilizar las pistas**" if duro else "") + ". Usa `/wordle adivinar`.")
+
+
+@wordle.command(name="jugar", description="Empieza un Wordle (Normal 6 intentos, Difícil 5, Extremo 4)")
+@app_commands.choices(dificultad=NIV)
+async def wordle_jugar(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await wordle_nuevo(inter, nivel(dificultad))
 
 
 @wordle.command(name="adivinar", description="Prueba una palabra de 5 letras")
@@ -2724,14 +3504,35 @@ async def wordle_adivinar(inter: discord.Interaction, palabra: str):
     p = norm(palabra)
     if len(p) != 5 or not p.isalpha() or not p.isascii():
         return await inter.response.send_message("Escribe una palabra de 5 letras (sin números).", ephemeral=True)
+    if st["hard"] and (error := wordle_duro(st, p)):
+        return await inter.response.send_message(error, ephemeral=True)
     st["i"].append((p, wordle_resultado(st["s"], p)))
     if p == st["s"]:
         _wordle.pop(inter.user.id)
-        return await wordle_mostrar(inter, st, "🎉 ¡Lo lograste!", f"Era **{st['s'].upper()}** en {len(st['i'])} intentos.")
-    if len(st["i"]) >= 6:
+        prem = economia.premio_txt(inter.guild_id, inter.user.id, "wordle", st["n"], 40 + (st["max"] - len(st["i"])) * 15)
+        return await wordle_mostrar(inter, st, "🎉 ¡Lo lograste!", f"Era **{st['s'].upper()}** en {len(st['i'])} intentos.\n{prem}",
+                                    OtraVez([inter.user.id], lambda i, n=st["n"]: wordle_nuevo(i, n)))
+    if len(st["i"]) >= st["max"]:
         _wordle.pop(inter.user.id)
-        return await wordle_mostrar(inter, st, "💀 Sin intentos", f"Era **{st['s'].upper()}**.")
-    await wordle_mostrar(inter, st, "🟩 Wordle", f"Intento {len(st['i'])}/6")
+        economia.derrota(inter.guild_id, inter.user.id)
+        return await wordle_mostrar(inter, st, "💀 Sin intentos", f"Era **{st['s'].upper()}**.",
+                                    OtraVez([inter.user.id], lambda i, n=st["n"]: wordle_nuevo(i, n)))
+    await wordle_mostrar(inter, st, f"🟩 Wordle · {NOMBRE_NIV[st['n']]}", f"Intento {len(st['i'])}/{st['max']}")
+
+
+@wordle.command(name="pista", description="Gasta una 💡 Pista de la tienda para revelar una letra")
+async def wordle_pista(inter: discord.Interaction):
+    st = _wordle.get(inter.user.id)
+    if not st:
+        return await inter.response.send_message("No tienes partida. Usa `/wordle jugar`.", ephemeral=True)
+    verdes = {i for _, res in st["i"] for i, x in enumerate(res) if x == "🟩"}
+    libres = [i for i in range(5) if i not in verdes]
+    if not libres:
+        return await inter.response.send_message("Ya tienes todas las letras en su sitio 😉", ephemeral=True)
+    if not economia.gastar_item(inter.guild_id, inter.user.id, "pista"):
+        return await inter.response.send_message("No tienes pistas. Compra una en `/tienda`.", ephemeral=True)
+    i = random.choice(libres)
+    await inter.response.send_message(f"💡 La letra **{i + 1}** es **{st['s'][i].upper()}**.", ephemeral=True)
 
 
 @wordle.command(name="rendirse", description="Revela la palabra y termina")
@@ -2770,9 +3571,26 @@ def ttt_mejor(t, yo, otro):
     return max(libres, key=lambda i: mm(t[:i] + [yo] + t[i + 1:], otro))
 
 
+def ttt_imagen(t):
+    s = 110
+    im = Image.new("RGB", (3 * s + 20, 3 * s + 20), "#0f172a")
+    d = ImageDraw.Draw(im)
+    for i in range(9):
+        x, y = 10 + (i % 3) * s, 10 + (i // 3) * s
+        d.rounded_rectangle([x + 4, y + 4, x + s - 4, y + s - 4], 10, fill="#1e293b")
+        if t[i] == "X":
+            d.line([x + 26, y + 26, x + s - 26, y + s - 26], fill="#ef4444", width=12)
+            d.line([x + s - 26, y + 26, x + 26, y + s - 26], fill="#ef4444", width=12)
+        elif t[i] == "O":
+            d.ellipse([x + 24, y + 24, x + s - 24, y + s - 24], outline="#3b82f6", width=12)
+        else:
+            centrar(d, x + s / 2, y + s / 2, str(i + 1), "#475569", fuente(26))
+    return im
+
+
 class BotonTTT(discord.ui.Button):
     def __init__(self, i):
-        super().__init__(style=discord.ButtonStyle.secondary, label="\u200b", row=i // 3)
+        super().__init__(style=discord.ButtonStyle.secondary, label=str(i + 1), row=i // 3)
         self.i = i
 
     async def callback(self, inter):
@@ -2780,11 +3598,16 @@ class BotonTTT(discord.ui.Button):
 
 
 class TresEnRaya(Vista):
-    def __init__(self, j1, j2):
-        super().__init__([j1.id] + ([j2.id] if j2 else []))
-        self.j, self.t, self.turno = [j1, j2], [None] * 9, 0
+    def __init__(self, j1, j2, niv="normal"):
+        super().__init__([x.id for x in (j1, j2) if x])
+        self.args = (j1, j2, niv)
+        self.j, self.t, self.turno, self.niv = [j1, j2], [None] * 9, 0, niv
+        self.err = 0.10 if niv == "normal" else 0.0
         for i in range(9):
             self.add_item(BotonTTT(i))
+        if j1 is None:                                   # Extremo: el bot empieza
+            self.poner(random.choice([0, 2, 6, 8]), "X")
+            self.turno = 1
 
     def poner(self, i, s):
         self.t[i] = s
@@ -2793,14 +3616,16 @@ class TresEnRaya(Vista):
         b.style = discord.ButtonStyle.danger if s == "X" else discord.ButtonStyle.primary
         b.disabled = True
 
+    def nombre(self, k):
+        return self.j[k].display_name if self.j[k] else "Foxy Bot 🦊"
+
     def estado(self):
         g = ttt_ganador(self.t)
-        nombre = lambda k: self.j[k].display_name if self.j[k] else "Foxy Bot 🦊"
         if g:
-            return f"🎉 Ganó **{nombre(0 if g == 'X' else 1)}**", True
+            return f"🎉 Ganó **{self.nombre(0 if g == 'X' else 1)}**", True
         if None not in self.t:
             return "🤝 Empate", True
-        return f"Turno de **{nombre(self.turno)}** ({'❌' if self.turno == 0 else '⭕'})", False
+        return f"Turno de **{self.nombre(self.turno)}** ({'❌' if self.turno == 0 else '⭕'})", False
 
     async def jugar(self, inter, i):
         if self.j[self.turno] and inter.user.id != self.j[self.turno].id:
@@ -2809,29 +3634,54 @@ class TresEnRaya(Vista):
         self.turno = 1 - self.turno
         txt, fin = self.estado()
         if not fin and self.j[self.turno] is None:
+            s = "X" if self.turno == 0 else "O"
             libres = [k for k, x in enumerate(self.t) if x is None]
-            self.poner(random.choice(libres) if random.random() < 0.2 else ttt_mejor(self.t, "O", "X"), "O")
-            self.turno = 0
+            self.poner(random.choice(libres) if random.random() < self.err else ttt_mejor(self.t, s, "O" if s == "X" else "X"), s)
+            self.turno = 1 - self.turno
             txt, fin = self.estado()
         if fin:
-            self.apagar()
-        await inter.response.edit_message(embed=emb("⭕ Tres en raya", txt), view=self)
+            g = ttt_ganador(self.t)
+            if g:
+                for k in (0, 1):
+                    p = self.j[k]
+                    if p:
+                        if k == (0 if g == "X" else 1):
+                            txt += "\n" + economia.premio_txt(inter.guild_id, p.id, "tresenraya", self.niv if None in self.j else "normal", 30)
+                        else:
+                            economia.derrota(inter.guild_id, p.id)
+            fin_vista(self, self.revancha)
+        await enviar_img(inter, emb(f"⭕ Tres en raya · {NOMBRE_NIV[self.niv]}", txt), ttt_imagen(self.t) if Image else None,
+                         "ttt.png", self, editar=True)
 
+
+async def _revancha_ttt(self, inter):
+    v = TresEnRaya(*self.args)
+    await enviar_img(inter, emb(f"⭕ Tres en raya · {NOMBRE_NIV[v.niv]}", v.estado()[0]), ttt_imagen(v.t) if Image else None, "ttt.png", v)
+
+
+TresEnRaya.revancha = _revancha_ttt
 
 tresenraya = app_commands.Group(name="tresenraya", description="Tres en raya contra el bot o una persona")
 
 
-@tresenraya.command(name="jugar", description="Juega al tres en raya (sin rival, juegas contra el bot)")
+@tresenraya.command(name="jugar", description="Normal: el bot falla a veces. Difícil: perfecto. Extremo: perfecto y empieza él")
 @app_commands.describe(rival="Otra persona (opcional)")
-async def ttt_jugar(inter: discord.Interaction, rival: Optional[discord.Member] = None):
+@app_commands.choices(dificultad=NIV)
+async def ttt_jugar(inter: discord.Interaction, rival: Optional[discord.Member] = None,
+                    dificultad: Optional[app_commands.Choice[str]] = None):
     if rival and (rival.bot or rival.id == inter.user.id):
         rival = None
-    v = TresEnRaya(inter.user, rival)
-    await responder(inter, v, embed=emb("⭕ Tres en raya", v.estado()[0]))
+    if not await economia.canal_ok(inter, "juegos"):
+        return
+    n = nivel(dificultad)
+    v = TresEnRaya(None, inter.user, n) if (n == "extremo" and not rival) else TresEnRaya(inter.user, rival, n)
+    await enviar_img(inter, emb(f"⭕ Tres en raya · {NOMBRE_NIV[n]}", v.estado()[0]), ttt_imagen(v.t) if Image else None, "ttt.png", v)
 
 
 # ================================================================ CONECTA 4
 C4_F, C4_C = 6, 7
+C4_ORDEN = (3, 2, 4, 1, 5, 0, 6)
+C4_PROF = {"normal": 0, "dificil": 4, "extremo": 6}
 
 
 def c4_soltar(tab, col, ficha):
@@ -2842,18 +3692,83 @@ def c4_soltar(tab, col, ficha):
     return None
 
 
-def c4_gana(tab, ficha):
-    for r in range(C4_F):
-        for c in range(C4_C):
-            for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
-                if all(0 <= r + dr * k < C4_F and 0 <= c + dc * k < C4_C and tab[r + dr * k][c + dc * k] == ficha for k in range(4)):
-                    return True
+def c4_gana_en(tab, r, c, f):
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        n = 1
+        for sg in (1, -1):
+            rr, cc = r + dr * sg, c + dc * sg
+            while 0 <= rr < C4_F and 0 <= cc < C4_C and tab[rr][cc] == f:
+                n += 1
+                rr += dr * sg
+                cc += dc * sg
+        if n >= 4:
+            return True
     return False
 
 
+def c4_gana(tab, ficha):
+    return any(tab[r][c] == ficha and c4_gana_en(tab, r, c, ficha) for r in range(C4_F) for c in range(C4_C))
+
+
+def c4_puntaje(tab, f):
+    o = 3 - f
+    s = 3 * sum(tab[r][3] == f for r in range(C4_F)) - 3 * sum(tab[r][3] == o for r in range(C4_F))
+    for r in range(C4_F):
+        for c in range(C4_C):
+            for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+                er, ec = r + 3 * dr, c + 3 * dc
+                if not (0 <= er < C4_F and 0 <= ec < C4_C):
+                    continue
+                w = [tab[r + dr * k][c + dc * k] for k in range(4)]
+                a, b = w.count(f), w.count(o)
+                if b == 0 and a in (2, 3):
+                    s += 2 if a == 2 else 6
+                elif a == 0 and b in (2, 3):
+                    s -= 2 if b == 2 else 8
+    return s
+
+
+def c4_mm(tab, prof, alfa, beta, maxim, yo, ult=None):
+    if ult and c4_gana_en(tab, ult[0], ult[1], ult[2]):
+        return (10 ** 6 + prof) * (1 if ult[2] == yo else -1)
+    libres = [c for c in C4_ORDEN if tab[C4_F - 1][c] == 0]
+    if not libres:
+        return 0
+    if prof == 0:
+        return c4_puntaje(tab, yo)
+    ficha = yo if maxim else 3 - yo
+    mejor = -10 ** 9 if maxim else 10 ** 9
+    for c in libres:
+        r = c4_soltar(tab, c, ficha)
+        v = c4_mm(tab, prof - 1, alfa, beta, not maxim, yo, (r, c, ficha))
+        tab[r][c] = 0
+        if maxim:
+            mejor, alfa = max(mejor, v), max(alfa, v)
+        else:
+            mejor, beta = min(mejor, v), min(beta, v)
+        if alfa >= beta:
+            break
+    return mejor
+
+
+def c4_ia(tab, yo, prof):
+    t = [f[:] for f in tab]
+    mejor, col = -10 ** 9, None
+    for c in C4_ORDEN:
+        if t[C4_F - 1][c]:
+            continue
+        r = c4_soltar(t, c, yo)
+        v = c4_mm(t, prof - 1, -10 ** 9, 10 ** 9, False, yo, (r, c, yo)) + random.random() * 0.01
+        t[r][c] = 0
+        if v > mejor:
+            mejor, col = v, c
+    return col
+
+
 def c4_bot(tab, yo, otro):
+    """Normal: gana si puede, bloquea si debe, si no prefiere el centro."""
     libres = [c for c in range(C4_C) if tab[C4_F - 1][c] == 0]
-    for ficha in (yo, otro):                       # ganar o bloquear
+    for ficha in (yo, otro):
         for c in libres:
             t = [f[:] for f in tab]
             c4_soltar(t, c, ficha)
@@ -2884,14 +3799,18 @@ class BotonC4(discord.ui.Button):
 
 
 class Conecta4(Vista):
-    def __init__(self, j1, j2):
+    def __init__(self, j1, j2, niv="normal"):
         super().__init__([j1.id] + ([j2.id] if j2 else []))
-        self.j, self.tab, self.turno, self.ult = [j1, j2], [[0] * C4_C for _ in range(C4_F)], 0, None
+        self.args = (j1, j2, niv)
+        self.j, self.tab, self.turno, self.ult, self.niv = [j1, j2], [[0] * C4_C for _ in range(C4_F)], 0, None, niv
         for c in range(C4_C):
             self.add_item(BotonC4(c))
 
     def nombre(self, k):
         return self.j[k].display_name if self.j[k] else "Foxy Bot 🦊"
+
+    def lleno(self):
+        return all(self.tab[C4_F - 1][c] for c in range(C4_C))
 
     async def jugar(self, inter, col):
         if self.j[self.turno] and inter.user.id != self.j[self.turno].id:
@@ -2901,58 +3820,101 @@ class Conecta4(Vista):
             return await inter.response.send_message("Esa columna está llena.", ephemeral=True)
         self.ult = (r, col)
         txt = None
-        if c4_gana(self.tab, self.turno + 1):
+        if c4_gana_en(self.tab, r, col, self.turno + 1):
             txt = f"🎉 Ganó **{self.nombre(self.turno)}**"
-        elif all(self.tab[C4_F - 1][c] for c in range(C4_C)):
+        elif self.lleno():
             txt = "🤝 Empate"
         else:
             self.turno = 1 - self.turno
             if self.j[self.turno] is None:
-                c = c4_bot(self.tab, 2, 1)
+                await inter.response.defer()
+                prof = C4_PROF[self.niv]
+                c = await asyncio.to_thread(c4_ia, self.tab, 2, prof) if prof else c4_bot(self.tab, 2, 1)
                 self.ult = (c4_soltar(self.tab, c, 2), c)
-                if c4_gana(self.tab, 2):
+                if c4_gana_en(self.tab, self.ult[0], c, 2):
                     txt = "🎉 Ganó **Foxy Bot 🦊**"
-                elif all(self.tab[C4_F - 1][k] for k in range(C4_C)):
+                elif self.lleno():
                     txt = "🤝 Empate"
                 else:
                     self.turno = 0
         for c in range(C4_C):
             self.children[c].disabled = self.tab[C4_F - 1][c] != 0 or txt is not None
+        if txt is not None:
+            if "Ganó" in txt:
+                ganador = 0 if "Foxy Bot" not in txt and self.nombre(0) in txt else 1
+                for k in (0, 1):
+                    p = self.j[k]
+                    if p:
+                        if k == ganador:
+                            txt += "\n" + economia.premio_txt(inter.guild_id, p.id, "conecta4", self.niv if self.j[1] is None else "normal", 50)
+                        else:
+                            economia.derrota(inter.guild_id, p.id)
+            fin_vista(self, self.revancha)
         if txt is None:
             txt = f"Turno de **{self.nombre(self.turno)}** ({'🔴' if self.turno == 0 else '🟡'})"
-        e = emb("🔴 Conecta 4", txt)
-        if Image:
-            e.set_image(url="attachment://c4.png")
-            await inter.response.edit_message(embed=e, attachments=[archivo(c4_imagen(self.tab, self.ult), "c4.png")], view=self)
-        else:
+        e = emb(f"🔴 Conecta 4 · {NOMBRE_NIV[self.niv]}", txt)
+        if not Image:
             e.description += "\n" + "\n".join("".join("⚫🔴🟡"[x] for x in self.tab[r]) for r in range(C4_F - 1, -1, -1))
-            await inter.response.edit_message(embed=e, view=self)
+        e.set_image(url="attachment://c4.png") if Image else None
+        if inter.response.is_done():
+            await inter.edit_original_response(embed=e, attachments=[archivo(c4_imagen(self.tab, self.ult), "c4.png")] if Image else [], view=self)
+        else:
+            await enviar_img(inter, e, c4_imagen(self.tab, self.ult) if Image else None, "c4.png", self, editar=True)
 
+
+async def _revancha_c4(self, inter):
+    v = Conecta4(*self.args)
+    await enviar_img(inter, emb(f"🔴 Conecta 4 · {NOMBRE_NIV[v.niv]}", f"Turno de **{v.nombre(0)}** (🔴)"),
+                     c4_imagen(v.tab) if Image else None, "c4.png", v)
+
+
+Conecta4.revancha = _revancha_c4
 
 conecta4 = app_commands.Group(name="conecta4", description="Conecta 4 contra el bot o una persona")
 
 
-@conecta4.command(name="jugar", description="Juega al conecta 4 (sin rival, juegas contra el bot)")
+@conecta4.command(name="jugar", description="Normal: bot básico. Difícil: piensa 4 jugadas. Extremo: piensa 6")
 @app_commands.describe(rival="Otra persona (opcional)")
-async def c4_jugar(inter: discord.Interaction, rival: Optional[discord.Member] = None):
+@app_commands.choices(dificultad=NIV)
+async def c4_jugar(inter: discord.Interaction, rival: Optional[discord.Member] = None,
+                   dificultad: Optional[app_commands.Choice[str]] = None):
     if rival and (rival.bot or rival.id == inter.user.id):
         rival = None
-    v = Conecta4(inter.user, rival)
-    e = emb("🔴 Conecta 4", f"Turno de **{inter.user.display_name}** (🔴)")
-    if Image:
-        e.set_image(url="attachment://c4.png")
-        await responder(inter, v, embed=e, file=archivo(c4_imagen(v.tab), "c4.png"))
-    else:
-        await responder(inter, v, embed=e)
+    if not await economia.canal_ok(inter, "juegos"):
+        return
+    n = nivel(dificultad)
+    v = Conecta4(inter.user, rival, n)
+    await enviar_img(inter, emb(f"🔴 Conecta 4 · {NOMBRE_NIV[n]}", f"Turno de **{inter.user.display_name}** (🔴)"),
+                     c4_imagen(v.tab) if Image else None, "c4.png", v)
 
 
 # ================================================================== MEMORIA
-EMOJIS_MEM = ["🍎", "🍌", "🍇", "🍒", "🐶", "🐱", "🦊", "🐸", "🚗", "⚽", "🎲", "🌟"]
+MEM_NIV = {"normal": (8, 4, 1.2), "dificil": (10, 5, 0.9), "extremo": (12, 5, 0.6)}
+_MEM_COL = ["#ef4444", "#2563eb"]
+
+
+def icono(d, cx, cy, r, k):
+    col, forma = _MEM_COL[k // 6], k % 6
+    if forma == 0:
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col)
+    elif forma == 1:
+        d.rectangle([cx - r, cy - r, cx + r, cy + r], fill=col)
+    elif forma == 2:
+        d.polygon([(cx, cy - r), (cx + r, cy + r), (cx - r, cy + r)], fill=col)
+    elif forma == 3:
+        d.polygon([(cx, cy - r * 1.2), (cx + r, cy), (cx, cy + r * 1.2), (cx - r, cy)], fill=col)
+    elif forma == 4:
+        pts = [(cx + (r * 1.2 if i % 2 == 0 else r * .5) * math.sin(i * math.pi / 5),
+                cy - (r * 1.2 if i % 2 == 0 else r * .5) * math.cos(i * math.pi / 5)) for i in range(10)]
+        d.polygon(pts, fill=col)
+    else:
+        d.rectangle([cx - r * .35, cy - r, cx + r * .35, cy + r], fill=col)
+        d.rectangle([cx - r, cy - r * .35, cx + r, cy + r * .35], fill=col)
 
 
 class BotonMem(discord.ui.Button):
-    def __init__(self, i):
-        super().__init__(style=discord.ButtonStyle.secondary, label="❔", row=i // 4)
+    def __init__(self, i, cols):
+        super().__init__(style=discord.ButtonStyle.secondary, label=str(i + 1), row=i // cols)
         self.i = i
 
     async def callback(self, inter):
@@ -2960,56 +3922,86 @@ class BotonMem(discord.ui.Button):
 
 
 class Memoria(Vista):
-    def __init__(self, user):
+    def __init__(self, user, niv="normal"):
         super().__init__([user.id])
-        e = random.sample(EMOJIS_MEM, 8)
-        self.t = e + e
+        pares, self.cols, self.espera = MEM_NIV[niv]
+        self.niv = niv
+        self.t = random.sample(range(12), pares) * 2
         random.shuffle(self.t)
-        self.hechos, self.primero, self.mov, self.bloq = set(), None, 0, False
-        for i in range(16):
-            self.add_item(BotonMem(i))
+        self.hechos, self.vis, self.primero, self.mov, self.bloq = set(), set(), None, 0, False
+        for i in range(len(self.t)):
+            self.add_item(BotonMem(i, self.cols))
+
+    def imagen(self):
+        n, cols, s = len(self.t), self.cols, 84
+        filas = (n + cols - 1) // cols
+        im = Image.new("RGB", (cols * s + 8, filas * s + 8), "#0f172a")
+        d = ImageDraw.Draw(im)
+        for i in range(n):
+            x, y = 8 + (i % cols) * s - 4, 8 + (i // cols) * s - 4
+            if i in self.hechos or i in self.vis:
+                d.rounded_rectangle([x, y, x + s - 8, y + s - 8], 10, fill="#e2e8f0" if i in self.vis else "#bbf7d0")
+                icono(d, x + (s - 8) / 2, y + (s - 8) / 2, 20, self.t[i])
+            else:
+                d.rounded_rectangle([x, y, x + s - 8, y + s - 8], 10, fill="#1e3a8a", outline="#60a5fa", width=2)
+                centrar(d, x + (s - 8) / 2, y + (s - 8) / 2, str(i + 1), "#bfdbfe", fuente(24))
+        return im
 
     def e(self, fin=False):
-        return emb("🧠 Memoria", f"🎉 ¡Completado en **{self.mov}** movimientos!" if fin else f"Movimientos: {self.mov}")
+        return emb(f"🧠 Memoria · {NOMBRE_NIV[self.niv]}",
+                   f"🎉 ¡Completado en **{self.mov}** movimientos!\n{getattr(self, 'premio', '')}" if fin else f"Movimientos: {self.mov} · Parejas: {len(self.hechos) // 2}/{len(self.t) // 2}")
 
     async def clic(self, inter, i):
         if self.bloq or i in self.hechos or i == self.primero:
             return await inter.response.defer()
-        b = self.children[i]
-        b.label = self.t[i]
+        self.vis.add(i)
+        self.children[i].style = discord.ButtonStyle.primary
         if self.primero is None:
             self.primero = i
-            return await inter.response.edit_message(view=self)
+            return await enviar_img(inter, self.e(), self.imagen() if Image else None, "mem.png", self, editar=True)
         j, self.primero = self.primero, None
         self.mov += 1
         if self.t[i] == self.t[j]:
             for k in (i, j):
                 self.hechos.add(k)
+                self.vis.discard(k)
                 self.children[k].style = discord.ButtonStyle.success
                 self.children[k].disabled = True
-            fin = len(self.hechos) == 16
+            fin = len(self.hechos) == len(self.t)
             if fin:
-                self.apagar()
-            return await inter.response.edit_message(embed=self.e(fin), view=self)
+                fin_vista(self, self.revancha)
+                self.premio = economia.premio_txt(inter.guild_id, inter.user.id, "memoria", self.niv, max(25, 100 - self.mov * 3))
+            return await enviar_img(inter, self.e(fin), self.imagen() if Image else None, "mem.png", self, editar=True)
         self.bloq = True
-        await inter.response.edit_message(embed=self.e(), view=self)
-        await asyncio.sleep(1.2)
+        await enviar_img(inter, self.e(), self.imagen() if Image else None, "mem.png", self, editar=True)
+        await asyncio.sleep(self.espera)
         for k in (i, j):
-            self.children[k].label = "❔"
+            self.vis.discard(k)
+            self.children[k].style = discord.ButtonStyle.secondary
         self.bloq = False
         try:
-            await inter.edit_original_response(view=self)
+            await inter.edit_original_response(embed=self.e(), attachments=[archivo(self.imagen(), "mem.png")] if Image else [], view=self)
         except Exception:
             pass
 
 
+async def _revancha_mem(self, inter):
+    v = Memoria(inter.user, self.niv)
+    await enviar_img(inter, v.e(), v.imagen() if Image else None, "mem.png", v)
+
+
+Memoria.revancha = _revancha_mem
+
 memoria = app_commands.Group(name="memoria", description="Encuentra las parejas")
 
 
-@memoria.command(name="jugar", description="Encuentra las 8 parejas con el menor número de movimientos")
-async def mem_jugar(inter: discord.Interaction):
-    v = Memoria(inter.user)
-    await responder(inter, v, embed=v.e())
+@memoria.command(name="jugar", description="Normal: 8 parejas. Difícil: 10 parejas. Extremo: 12 parejas y menos tiempo")
+@app_commands.choices(dificultad=NIV)
+async def mem_jugar(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if not await economia.canal_ok(inter, "juegos"):
+        return
+    v = Memoria(inter.user, nivel(dificultad))
+    await enviar_img(inter, v.e(), v.imagen() if Image else None, "mem.png", v)
 
 
 # ================================================================== TRIVIA
@@ -3028,22 +4020,45 @@ PREGUNTAS = [
     ("¿Cuál es el río más largo de Sudamérica?", ["Orinoco", "Amazonas", "Paraná", "Magdalena"], 1),
     ("¿Qué gas es el más abundante en el aire?", ["Oxígeno", "Nitrógeno", "Hidrógeno", "Dióxido de carbono"], 1),
     ("¿Cuál es la capital de Japón?", ["Kioto", "Osaka", "Tokio", "Nagoya"], 2),
-    ("¿Cuántos jugadores tiene un equipo de fútbol en el campo?", ["9", "10", "11", "12"], 2),
     ("¿Qué instrumento tiene 88 teclas?", ["Órgano", "Piano", "Acordeón", "Arpa"], 1),
     ("¿Cuál es la moneda de Japón?", ["Yuan", "Won", "Yen", "Baht"], 2),
-    ("¿Qué mamífero puede volar?", ["Ardilla voladora", "Murciélago", "Colibrí", "Lémur"], 1),
     ("¿Cuánto es 7 × 8?", ["54", "56", "58", "64"], 1),
-    ("¿En qué continente está Egipto?", ["Asia", "Europa", "África", "Oceanía"], 2),
-    ("¿Qué color resulta de mezclar azul y amarillo?", ["Verde", "Naranja", "Morado", "Marrón"], 0),
     ("¿Cuál es el hueso más largo del cuerpo humano?", ["Húmero", "Tibia", "Fémur", "Radio"], 2),
     ("¿Cuál es la capital de Canadá?", ["Toronto", "Ottawa", "Vancouver", "Montreal"], 1),
-    ("¿Cuántos colores tiene el arcoíris?", ["5", "6", "7", "8"], 2),
     ("¿Cuál es el mamífero más grande del mundo?", ["Elefante", "Ballena azul", "Jirafa", "Tiburón ballena"], 1),
-    ("¿Cuál es la raíz cuadrada de 81?", ["7", "8", "9", "11"], 2),
-    ("¿Qué país se conoce como la tierra del sol naciente?", ["China", "Corea", "Tailandia", "Japón"], 3),
-    ("¿Cuántas cuerdas tiene una guitarra clásica?", ["4", "5", "6", "7"], 2),
 ]
+PREGUNTAS_DIF = [
+    ("¿En qué año cayó el Muro de Berlín?", ["1985", "1987", "1989", "1991"], 2),
+    ("¿Qué elemento químico tiene número atómico 26?", ["Cobre", "Hierro", "Níquel", "Zinc"], 1),
+    ("¿Quién escribió «Cien años de soledad»?", ["Vargas Llosa", "Cortázar", "García Márquez", "Neruda"], 2),
+    ("¿Cuál es la capital de Mongolia?", ["Astaná", "Ulán Bator", "Biskek", "Taskent"], 1),
+    ("¿Qué científica ganó dos premios Nobel en disciplinas distintas?", ["Rosalind Franklin", "Lise Meitner", "Marie Curie", "Dorothy Hodgkin"], 2),
+    ("¿Cuál es el hueso más pequeño del cuerpo humano?", ["Estribo", "Martillo", "Yunque", "Falange"], 0),
+    ("¿Cuántos corazones tiene un pulpo?", ["1", "2", "3", "4"], 2),
+    ("¿Cuál es el punto más profundo de los océanos?", ["Fosa de Puerto Rico", "Fosa de las Marianas", "Fosa de Java", "Fosa de Tonga"], 1),
+    ("¿En qué año comenzó la Primera Guerra Mundial?", ["1912", "1914", "1916", "1918"], 1),
+    ("¿Quién pintó «La persistencia de la memoria»?", ["Dalí", "Miró", "Magritte", "Ernst"], 0),
+    ("¿Cuál es el símbolo químico del sodio?", ["So", "Sd", "Na", "S"], 2),
+    ("¿Qué número romano representa el 500?", ["C", "D", "L", "M"], 1),
+    ("¿Cuál es, aproximadamente, la velocidad de la luz?", ["30.000 km/s", "300.000 km/s", "3.000.000 km/s", "150.000 km/s"], 1),
+    ("¿Quién compuso «Las cuatro estaciones»?", ["Bach", "Vivaldi", "Mozart", "Haydn"], 1),
+    ("¿Cuál es el río más largo de Europa?", ["Danubio", "Rin", "Volga", "Elba"], 2),
+    ("¿Qué órgano produce la insulina?", ["Hígado", "Riñón", "Páncreas", "Bazo"], 2),
+]
+TRIVIA_NIV = {"normal": (20, None), "dificil": (15, None), "extremo": (8, 3)}   # segundos, vidas
 _trivia = {}
+
+
+def trivia_imagen(texto, pts, racha, extra):
+    im = Image.new("RGB", (640, 260), "#1e1b4b")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([10, 10, 630, 250], 16, outline="#f97316", width=3)
+    y = 34
+    for lin in envolver(d, texto, fuente(26), 580):
+        d.text((30, y), lin, fill="white", font=fuente(26))
+        y += 36
+    d.text((30, 215), f"Aciertos {pts}   Racha {racha}   {extra}", fill="#fdba74", font=fuente(18))
+    return im
 
 
 class BotonTrivia(discord.ui.Button):
@@ -3055,50 +4070,84 @@ class BotonTrivia(discord.ui.Button):
         await self.view.responder_(inter, self.i)
 
 
+class BotonSiguiente(discord.ui.Button):
+    def __init__(self, niv):
+        super().__init__(style=discord.ButtonStyle.secondary, label="Otra pregunta ➡️", row=2)
+        self.niv = niv
+
+    async def callback(self, inter):
+        v = Trivia(inter.user, self.niv)
+        await v.mostrar(inter, editar=True)
+
+
 class Trivia(Vista):
-    def __init__(self, user):
+    def __init__(self, user, niv="normal"):
         super().__init__([user.id], timeout=300)
-        self.user = user
-        self.p, ops, ok = random.choice(PREGUNTAS)
+        self.user, self.niv = user, niv
+        self.lim = TRIVIA_NIV[niv][0]
+        self.p, ops, ok = random.choice(PREGUNTAS if niv == "normal" else PREGUNTAS_DIF)
         self.ops = random.sample(ops, 4)
         self.ok = self.ops.index(ops[ok])
+        self.t0 = time.time()
         for i, o in enumerate(self.ops):
             self.add_item(BotonTrivia(i, o))
 
-    def e(self):
-        pts, racha = _trivia.get(self.user.id, (0, 0))
-        return emb("❓ Trivia", f"**{self.p}**\n\nAciertos: {pts} · Racha: {racha}")
+    def st(self):
+        return _trivia.setdefault(self.user.id, {"pts": 0, "racha": 0, "vidas": TRIVIA_NIV[self.niv][1]})
+
+    def e(self, extra=""):
+        s = self.st()
+        vidas = f" · Vidas {s['vidas']}" if s["vidas"] is not None else ""
+        e = emb(f"❓ Trivia · {NOMBRE_NIV[self.niv]}", extra)
+        return e, trivia_imagen(self.p, s["pts"], s["racha"], f"Tiempo {self.lim}s{vidas}")
+
+    async def mostrar(self, inter, editar=False):
+        e, img = self.e()
+        await enviar_img(inter, e, img if Image else None, "trivia.png", self, editar=editar)
+        if editar:
+            self.msg = inter.message
 
     async def responder_(self, inter, i):
-        pts, racha = _trivia.get(self.user.id, (0, 0))
-        acierto = i == self.ok
-        _trivia[self.user.id] = (pts + 1, racha + 1) if acierto else (pts, 0)
+        s = self.st()
+        tarde = time.time() - self.t0 > self.lim
+        acierto = i == self.ok and not tarde
+        premio = ""
+        if acierto:
+            s["pts"] += 1
+            s["racha"] += 1
+            premio = economia.premio_txt(inter.guild_id, self.user.id, "trivia", self.niv, 15)
+        else:
+            s["racha"] = 0
+            if s["vidas"] is not None:
+                s["vidas"] -= 1
         for k, b in enumerate(self.children):
             b.disabled = True
             b.style = discord.ButtonStyle.success if k == self.ok else (discord.ButtonStyle.danger if k == i else discord.ButtonStyle.secondary)
-        e = self.e()
-        e.description += "\n\n" + ("✅ ¡Correcto!" if acierto else f"❌ Era **{self.ops[self.ok]}**")
-        self.add_item(BotonSiguiente())
-        await inter.response.edit_message(embed=e, view=self)
+        res = "✅ ¡Correcto!" if acierto else (f"⏱️ ¡Tiempo agotado! Era **{self.ops[self.ok]}**" if tarde else f"❌ Era **{self.ops[self.ok]}**")
+        res += ("\n" + premio) if premio else ""
+        if s["vidas"] == 0:
+            res += f"\n\n💀 Sin vidas. Total de aciertos: **{s['pts']}**"
+            _trivia.pop(self.user.id, None)
+            self.add_item(BotonOtra(lambda i, n=self.niv: _trivia_nueva(i, n)))
+        else:
+            self.add_item(BotonSiguiente(self.niv))
+        e, img = self.e(f"**{self.p}**\n{res}")
+        await enviar_img(inter, e, img if Image else None, "trivia.png", self, editar=True)
 
 
-class BotonSiguiente(discord.ui.Button):
-    def __init__(self):
-        super().__init__(style=discord.ButtonStyle.secondary, label="Otra pregunta ➡️", row=2)
-
-    async def callback(self, inter):
-        v = Trivia(inter.user)
-        await inter.response.edit_message(embed=v.e(), view=v)
-        v.msg = inter.message
+async def _trivia_nueva(inter, n):
+    _trivia.pop(inter.user.id, None)
+    await Trivia(inter.user, n).mostrar(inter)
 
 
 trivia = app_commands.Group(name="trivia", description="Preguntas de cultura general")
 
 
-@trivia.command(name="jugar", description="Responde preguntas de cultura general")
-async def trivia_jugar(inter: discord.Interaction):
-    v = Trivia(inter.user)
-    await responder(inter, v, embed=v.e())
+@trivia.command(name="jugar", description="Normal: 20 s. Difícil: preguntas duras y 15 s. Extremo: 8 s y 3 vidas")
+@app_commands.choices(dificultad=NIV)
+async def trivia_jugar(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await _trivia_nueva(inter, nivel(dificultad))
 
 
 # ================================================================ BLACKJACK
@@ -3115,13 +4164,31 @@ def bj_valor(cartas):
     return total
 
 
-def bj_txt(cartas):
-    return " ".join(f"`{RANGOS[r - 1]}{PALOS[s]}`" for r, s in cartas)
+def bj_blando(cartas):
+    duro = sum(min(r, 10) for r, _ in cartas)
+    return any(r == 1 for r, _ in cartas) and duro + 10 <= 21
+
+
+def bj_imagen(yo, casa, ocultar):
+    w = 90 + max(len(yo), len(casa)) * 62
+    im = Image.new("RGB", (w, 250), "#14532d")
+    d = ImageDraw.Draw(im)
+    d.text((10, 6), f"Casa {'?' if ocultar else bj_valor(casa)}", fill="#d1fae5", font=fuente(18))
+    d.text((10, 128), f"Tú {bj_valor(yo)}", fill="#d1fae5", font=fuente(18))
+    for k, c in enumerate(casa):
+        carta_dibujo(d, 10 + k * 62, 30, c, boca=not (ocultar and k == 1))
+    for k, c in enumerate(yo):
+        carta_dibujo(d, 10 + k * 62, 152, c)
+    return im
+
+
+BJ_TXT = {"normal": "La casa se planta en 17", "dificil": "La casa pide con 17 blando", "extremo": "La casa llega a 18 y el empate la favorece"}
 
 
 class Blackjack(Vista):
-    def __init__(self, user):
+    def __init__(self, user, niv="normal", apuesta=0, gid=None):
         super().__init__([user.id], timeout=600)
+        self.niv, self.apuesta, self.gid, self.uid, self.premio = niv, apuesta, gid, user.id, ""
         self.mazo = [(r, s) for r in range(1, 14) for s in range(4)]
         random.shuffle(self.mazo)
         self.yo = [self.mazo.pop(), self.mazo.pop()]
@@ -3130,44 +4197,87 @@ class Blackjack(Vista):
         if bj_valor(self.yo) == 21:
             self.cerrar()
 
+    def casa_pide(self):
+        v = bj_valor(self.casa)
+        if self.niv == "extremo":
+            return v < 18
+        return v < 17 or (self.niv == "dificil" and v == 17 and bj_blando(self.casa))
+
     def cerrar(self):
-        while bj_valor(self.casa) < 17:
+        while self.casa_pide():
             self.casa.append(self.mazo.pop())
         a, b = bj_valor(self.yo), bj_valor(self.casa)
-        self.fin = ("💀 Te pasaste" if a > 21 else "🎉 ¡Ganas!" if b > 21 or a > b else "🤝 Empate" if a == b else "😿 Gana la casa")
-        self.apagar()
+        if a > 21:
+            self.fin = "💀 Te pasaste"
+        elif b > 21 or a > b:
+            self.fin = "🎉 ¡Ganas!" + (" ¡Blackjack!" if a == 21 and len(self.yo) == 2 else "")
+        elif a == b:
+            self.fin = "😿 Empate: gana la casa" if self.niv == "extremo" else "🤝 Empate"
+        else:
+            self.fin = "😿 Gana la casa"
+        gano = "Ganas" in self.fin
+        if self.apuesta:
+            mult = (2.5 if "Blackjack" in self.fin else 2) if gano else (1 if "Empate" in self.fin and "casa" not in self.fin else 0)
+            pago, nota = economia.liquidar(self.gid, self.uid, self.apuesta, mult)
+            self.premio = (f"\n🎰 +{economia.fmt(pago)} {economia.MONEDA}" if pago > self.apuesta else "") + nota
+        elif gano:
+            self.premio = "\n" + economia.premio_txt(self.gid, self.uid, "blackjack", self.niv, 20)
+        elif "Gana la casa" in self.fin or "Te pasaste" in self.fin:
+            economia.derrota(self.gid, self.uid)
+        fin_vista(self, self.revancha)
 
     def e(self):
-        casa = bj_txt(self.casa) + f" = **{bj_valor(self.casa)}**" if self.fin else bj_txt(self.casa[:1]) + " `🂠`"
-        t = f"**Tú** ({bj_valor(self.yo)}): {bj_txt(self.yo)}\n**Casa**: {casa}"
-        return emb("🃏 Blackjack", t + (f"\n\n{self.fin}" if self.fin else "\n\n¿Pides carta o te plantas?"))
+        ap = f" · Apuesta: {economia.fmt(self.apuesta)} {economia.MONEDA}" if self.apuesta else ""
+        return emb(f"🃏 Blackjack · {NOMBRE_NIV[self.niv]}{ap}", (self.fin or "¿Pides carta o te plantas?") + self.premio + f"\n_{BJ_TXT[self.niv]}_")
+
+    async def pintar(self, inter):
+        await enviar_img(inter, self.e(), bj_imagen(self.yo, self.casa, not self.fin) if Image else None, "bj.png", self, editar=True)
 
     @discord.ui.button(label="Pedir", style=discord.ButtonStyle.primary)
     async def pedir(self, inter, button):
         self.yo.append(self.mazo.pop())
         if bj_valor(self.yo) >= 21:
             self.cerrar()
-        await inter.response.edit_message(embed=self.e(), view=self)
+        await self.pintar(inter)
 
     @discord.ui.button(label="Plantarse", style=discord.ButtonStyle.secondary)
     async def plantar(self, inter, button):
         self.cerrar()
-        await inter.response.edit_message(embed=self.e(), view=self)
+        await self.pintar(inter)
 
+
+async def bj_iniciar(inter, n, apuesta):
+    if not await economia.canal_ok(inter, "casino" if apuesta else "juegos"):
+        return
+    if apuesta and not await economia.validar_apuesta(inter, apuesta):
+        return
+    v = Blackjack(inter.user, n, apuesta, inter.guild_id)
+    await enviar_img(inter, v.e(), bj_imagen(v.yo, v.casa, not v.fin) if Image else None, "bj.png", v)
+
+
+async def _revancha_bj(self, inter):
+    await bj_iniciar(inter, self.niv, self.apuesta)
+
+
+Blackjack.revancha = _revancha_bj
 
 blackjack = app_commands.Group(name="blackjack", description="Llega a 21 sin pasarte")
 
 
-@blackjack.command(name="jugar", description="Una partida de blackjack contra la casa")
-async def bj_jugar(inter: discord.Interaction):
-    v = Blackjack(inter.user)
-    await responder(inter, v, embed=v.e())
+@blackjack.command(name="jugar", description="Normal: casa en 17. Difícil: pide con 17 blando. Extremo: casa en 18 y gana empates")
+@app_commands.choices(dificultad=NIV)
+@app_commands.describe(apuesta="Monedas a apostar en el casino (opcional). Ganas x2, blackjack x2.5")
+async def bj_jugar(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None,
+                   apuesta: Optional[app_commands.Range[int, 10, 1000000]] = None):
+    await bj_iniciar(inter, nivel(dificultad), apuesta or 0)
 
 
 # =============================================================== MASTERMIND
-MM_COL = {"R": "🔴", "N": "🟠", "V": "🟢", "A": "🔵", "M": "🟣", "Y": "🟡"}
+MM_COL = {"R": "🔴", "N": "🟠", "V": "🟢", "A": "🔵", "M": "🟣", "Y": "🟡", "K": "🟤"}
+MM_HEX = {"R": "#ef4444", "N": "#f97316", "V": "#22c55e", "A": "#3b82f6", "M": "#a855f7", "Y": "#facc15", "K": "#92400e"}
+MM_NIV = {"normal": (4, "RNVAMY", 8), "dificil": (5, "RNVAMY", 8), "extremo": (5, "RNVAMYK", 7)}   # posiciones, colores, intentos
 _mm = {}
-mastermind = app_commands.Group(name="mastermind", description="Descifra el código de 4 colores")
+mastermind = app_commands.Group(name="mastermind", description="Descifra el código de colores")
 
 
 def mm_puntos(secreto, intento):
@@ -3176,66 +4286,113 @@ def mm_puntos(secreto, intento):
     return exactos, comun - exactos
 
 
-def mm_texto(st):
-    filas = []
-    for cod, (n, b) in st["i"]:
-        filas.append("".join(MM_COL[c] for c in cod) + "  " + "⚫" * n + "⚪" * b)
-    return "\n".join(filas) or "—"
+def mm_imagen(st):
+    n, mx, s = st["n"], st["max"], 46
+    im = Image.new("RGB", (n * s + 20 + n * 14 + 20, mx * s + 12), "#1f2937")
+    d = ImageDraw.Draw(im)
+    for r in range(mx):
+        y = 6 + r * s
+        cod, (neg, bla) = st["i"][r] if r < len(st["i"]) else (None, (0, 0))
+        for c in range(n):
+            x = 10 + c * s
+            d.ellipse([x + 4, y + 4, x + s - 4, y + s - 4], fill=MM_HEX[cod[c]] if cod else "#374151")
+        for k in range(n):
+            px, py = 10 + n * s + 14 + (k % 3) * 14, y + 8 + (k // 3) * 16
+            col = "#111111" if k < neg else ("#f9fafb" if k < neg + bla else "#4b5563")
+            d.ellipse([px, py, px + 10, py + 10], fill=col, outline="#9ca3af")
+    return im
 
 
-@mastermind.command(name="nuevo", description="Empieza un código nuevo (10 intentos)")
-async def mm_nuevo(inter: discord.Interaction):
-    _mm[inter.user.id] = {"s": "".join(random.choice("RNVAMY") for _ in range(4)), "i": []}
-    await inter.response.send_message(embed=emb(
-        "🔐 Mastermind", "Colores: 🔴R 🟠N 🟢V 🔵A 🟣M 🟡Y\nUsa `/mastermind probar` con 4 letras, ej. `RNVA`.\n"
-        "⚫ = color y lugar correctos · ⚪ = color correcto en otro lugar"))
+async def mm_empezar(inter, n):
+    pos, cols, mx = MM_NIV[n]
+    _mm[inter.user.id] = {"s": "".join(random.choice(cols) for _ in range(pos)), "i": [], "n": pos, "max": mx, "c": cols, "niv": n}
+    leyenda = " ".join(f"{MM_COL[c]}{c}" for c in cols)
+    e = emb(f"🔐 Mastermind · {NOMBRE_NIV[n]}", f"Colores: {leyenda}\nUsa `/mastermind probar` con {pos} letras, ej. `{cols[:pos]}`.\n"
+            f"Tienes {mx} intentos. ⚫ = color y lugar correctos · ⚪ = color correcto en otro lugar")
+    await enviar_img(inter, e, mm_imagen(_mm[inter.user.id]) if Image else None, "mm.png")
 
 
-@mastermind.command(name="probar", description="Prueba un código de 4 letras (R N V A M Y)")
+@mastermind.command(name="nuevo", description="Normal: 4 casillas. Difícil: 5. Extremo: 5, 7 colores y 7 intentos")
+@app_commands.choices(dificultad=NIV)
+async def mm_nuevo(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await mm_empezar(inter, nivel(dificultad))
+
+
+@mastermind.command(name="probar", description="Prueba un código (letras de colores)")
 @app_commands.describe(codigo="Ejemplo: RNVA")
 async def mm_probar(inter: discord.Interaction, codigo: str):
     st = _mm.get(inter.user.id)
     if not st:
         return await inter.response.send_message("No tienes partida. Usa `/mastermind nuevo`.", ephemeral=True)
     c = codigo.strip().upper()
-    if len(c) != 4 or any(x not in MM_COL for x in c):
-        return await inter.response.send_message("Usa 4 letras de: R N V A M Y.", ephemeral=True)
+    if len(c) != st["n"] or any(x not in st["c"] for x in c):
+        return await inter.response.send_message(f"Usa {st['n']} letras de: {' '.join(st['c'])}.", ephemeral=True)
     st["i"].append((c, mm_puntos(st["s"], c)))
-    fin = ""
+    fin, vista = "", None
     if c == st["s"]:
-        fin = f"\n\n🎉 ¡Lo descifraste en {len(st['i'])} intentos!"
+        fin = f"🎉 ¡Lo descifraste en {len(st['i'])} intentos!\n" + economia.premio_txt(
+            inter.guild_id, inter.user.id, "mastermind", st["niv"], 60 + (st["max"] - len(st["i"])) * 10)
         _mm.pop(inter.user.id)
-    elif len(st["i"]) >= 10:
-        fin = f"\n\n💀 Era {''.join(MM_COL[x] for x in st['s'])}"
+        vista = OtraVez([inter.user.id], lambda i, n=st["niv"]: mm_empezar(i, n))
+    elif len(st["i"]) >= st["max"]:
+        fin = f"💀 Era {''.join(MM_COL[x] for x in st['s'])}"
         _mm.pop(inter.user.id)
-    await inter.response.send_message(embed=emb("🔐 Mastermind", mm_texto(st) + fin + f"\n\nIntento {len(st['i'])}/10"))
+        economia.derrota(inter.guild_id, inter.user.id)
+        vista = OtraVez([inter.user.id], lambda i, n=st["niv"]: mm_empezar(i, n))
+    texto = "\n".join("".join(MM_COL[x] for x in cod) + "  " + "⚫" * n + "⚪" * b for cod, (n, b) in st["i"])
+    e = emb(f"🔐 Mastermind · {NOMBRE_NIV[st['niv']]}", (fin + "\n" if fin else "") + f"Intento {len(st['i'])}/{st['max']}")
+    if not Image:
+        e.description += "\n" + texto
+    await enviar_img(inter, e, mm_imagen(st) if Image else None, "mm.png", vista)
 
 
 # ============================================================ MAYOR O MENOR
+MOM_NIV = {"normal": (8, None), "dificil": (12, None), "extremo": (16, 10)}   # meta de racha, segundos por jugada
 _mom = {}
 
 
+def mom_imagen(hist, actual, racha, meta):
+    im = Image.new("RGB", (380, 230), "#14532d")
+    d = ImageDraw.Draw(im)
+    for k, c in enumerate(hist[-4:]):
+        carta_dibujo(d, 12 + k * 36, 20, c, w=50, h=70)
+    carta_dibujo(d, 205, 20, actual, w=150, h=200)
+    d.text((12, 130), f"Racha {racha}/{meta}", fill="#d1fae5", font=fuente(22))
+    d.rounded_rectangle([12, 170, 172, 186], 6, outline="#d1fae5")
+    d.rounded_rectangle([12, 170, 12 + 160 * racha / meta, 186], 6, fill="#4ade80")
+    return im
+
+
 class MayorMenor(Vista):
-    def __init__(self, user):
+    def __init__(self, user, niv="normal"):
         super().__init__([user.id], timeout=600)
-        self.c = random.randint(1, 13)
-        self.racha = 0
+        self.niv, (self.meta, self.lim) = niv, MOM_NIV[niv]
+        self.c = (random.randint(1, 13), random.randint(0, 3))
+        self.hist, self.racha, self.t0 = [], 0, time.time()
 
     def e(self, extra=""):
-        return emb("🎴 Mayor o menor", f"Carta actual: **{RANGOS[self.c - 1]}**\nRacha: **{self.racha}**" + extra)
+        t = f" · ⏱️ {self.lim}s por jugada" if self.lim else ""
+        return emb(f"🎴 Mayor o menor · {NOMBRE_NIV[self.niv]}", f"Llega a **{self.meta}** aciertos seguidos{t}. El empate pierde." + extra)
 
     async def elegir(self, inter, mayor):
-        n = random.randint(1, 13)
-        ok = (n > self.c) if mayor else (n < self.c)
+        n = (random.randint(1, 13), random.randint(0, 3))
+        tarde = self.lim and time.time() - self.t0 > self.lim
+        ok = ((n[0] > self.c[0]) if mayor else (n[0] < self.c[0])) and not tarde
+        self.hist.append(self.c)
         if ok:
             self.racha += 1
-            self.c = n
-            return await inter.response.edit_message(embed=self.e(f"\n✅ Salió {RANGOS[n - 1]}"), view=self)
-        mejor = max(_mom.get(inter.user.id, 0), self.racha)
-        _mom[inter.user.id] = mejor
-        self.apagar()
-        await inter.response.edit_message(embed=emb(
-            "🎴 Mayor o menor", f"❌ Salió **{RANGOS[n - 1]}**. Racha final: **{self.racha}** · Tu mejor: **{mejor}**"), view=self)
+            self.c, self.t0 = n, time.time()
+            if self.racha >= self.meta:
+                _mom[inter.user.id] = _mom.get(inter.user.id, 0) + 1
+                fin_vista(self, self.revancha)
+                prem = economia.premio_txt(inter.guild_id, inter.user.id, "mayormenor", self.niv, 70)
+                return await enviar_img(inter, self.e("\n🏆 **¡Meta lograda!**\n" + prem), mom_imagen(self.hist, n, self.racha, self.meta) if Image else None, "mom.png", self, editar=True)
+            return await enviar_img(inter, self.e(f"\n✅ Salió {RANGOS[n[0] - 1]}"), mom_imagen(self.hist, n, self.racha, self.meta) if Image else None, "mom.png", self, editar=True)
+        fin_vista(self, self.revancha)
+        economia.derrota(inter.guild_id, inter.user.id)
+        motivo = "⏱️ Tiempo agotado" if tarde else f"❌ Salió **{RANGOS[n[0] - 1]}**"
+        await enviar_img(inter, self.e(f"\n{motivo}. Racha final: **{self.racha}**"), mom_imagen(self.hist, n, self.racha, self.meta) if Image else None, "mom.png", self, editar=True)
 
     @discord.ui.button(label="Mayor ⬆️", style=discord.ButtonStyle.success)
     async def mayor(self, inter, button):
@@ -3246,43 +4403,150 @@ class MayorMenor(Vista):
         await self.elegir(inter, False)
 
 
+async def _revancha_mom(self, inter):
+    v = MayorMenor(inter.user, self.niv)
+    await enviar_img(inter, v.e(), mom_imagen(v.hist, v.c, 0, v.meta) if Image else None, "mom.png", v)
+
+
+MayorMenor.revancha = _revancha_mom
+
 mayormenor = app_commands.Group(name="mayormenor", description="¿La siguiente carta será mayor o menor?")
 
 
-@mayormenor.command(name="jugar", description="Adivina si la siguiente carta es mayor o menor (el empate pierde)")
-async def mom_jugar(inter: discord.Interaction):
-    v = MayorMenor(inter.user)
-    await responder(inter, v, embed=v.e())
+@mayormenor.command(name="jugar", description="Normal: 8 aciertos seguidos. Difícil: 12. Extremo: 16 con 10 s por jugada")
+@app_commands.choices(dificultad=NIV)
+async def mom_jugar(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if not await economia.canal_ok(inter, "juegos"):
+        return
+    v = MayorMenor(inter.user, nivel(dificultad))
+    await enviar_img(inter, v.e(), mom_imagen(v.hist, v.c, 0, v.meta) if Image else None, "mom.png", v)
 
 
 # =============================================================== BUSCAMINAS
-NUMS = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣"]
+MINAS_NIV = {"normal": 12, "dificil": 16, "extremo": 22}
+_minas = {}
 buscaminas = app_commands.Group(name="buscaminas", description="Descubre casillas sin tocar una mina")
+_NUMCOL = {1: "#2563eb", 2: "#16a34a", 3: "#dc2626", 4: "#7c3aed", 5: "#b45309", 6: "#0891b2", 7: "#111827", 8: "#6b7280"}
 
 
-def minas_tablero(n, minas):
-    m = set(random.sample(range(n * n), minas))
-    filas = []
+class Minas:
+    N = 8
+
+    def __init__(self, minas, niv):
+        self.minas_n, self.niv = minas, niv
+        self.minas, self.abierto, self.bandera = None, set(), set()
+        self.perdio = self.gano = False
+
+    def vecinos(self, r, c):
+        return [(r + a, c + b) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                if (a or b) and 0 <= r + a < self.N and 0 <= c + b < self.N]
+
+    def cuenta(self, r, c):
+        return sum(v in self.minas for v in self.vecinos(r, c))
+
+    def abrir(self, r, c):
+        if self.minas is None:                           # la primera casilla nunca es mina
+            libres = [(a, b) for a in range(self.N) for b in range(self.N) if (a, b) != (r, c) and (a, b) not in self.vecinos(r, c)]
+            self.minas = set(random.sample(libres, self.minas_n))
+        if (r, c) in self.bandera or (r, c) in self.abierto:
+            return
+        if (r, c) in self.minas:
+            self.perdio = True
+            return
+        pila = [(r, c)]
+        while pila:
+            p = pila.pop()
+            if p in self.abierto or p in self.bandera:
+                continue
+            self.abierto.add(p)
+            if self.cuenta(*p) == 0:
+                pila.extend(self.vecinos(*p))
+        self.gano = len(self.abierto) == self.N * self.N - self.minas_n
+
+
+def minas_imagen(m):
+    n, s, o = Minas.N, 50, 30
+    im = Image.new("RGB", (o + n * s, o + n * s), "#1f2937")
+    d = ImageDraw.Draw(im)
+    for i in range(n):
+        centrar(d, o + i * s + s / 2, o / 2, "ABCDEFGH"[i], "#9ca3af", fuente(16))
+        centrar(d, o / 2, o + i * s + s / 2, str(i + 1), "#9ca3af", fuente(16))
+    fin = m.perdio or m.gano
     for r in range(n):
-        fila = []
         for c in range(n):
-            if r * n + c in m:
-                fila.append("💣")
-            else:
-                cnt = sum((r + dr) * n + (c + dc) in m for dr in (-1, 0, 1) for dc in (-1, 0, 1)
-                          if 0 <= r + dr < n and 0 <= c + dc < n)
-                fila.append(NUMS[cnt])
-        filas.append("".join(f"||{x}||" for x in fila))
-    return "\n".join(filas)
+            x, y = o + c * s, o + r * s
+            abierta = (r, c) in m.abierto
+            d.rectangle([x + 1, y + 1, x + s - 1, y + s - 1], fill="#e5e7eb" if abierta else "#4b5563")
+            if abierta:
+                k = m.cuenta(r, c)
+                if k:
+                    centrar(d, x + s / 2, y + s / 2, str(k), _NUMCOL[k], fuente(26))
+            elif fin and m.minas and (r, c) in m.minas:
+                d.rectangle([x + 1, y + 1, x + s - 1, y + s - 1], fill="#fecaca")
+                d.ellipse([x + 14, y + 14, x + s - 14, y + s - 14], fill="#111827")
+            elif (r, c) in m.bandera:
+                d.line([x + 18, y + 10, x + 18, y + s - 10], fill="#f9fafb", width=3)
+                d.polygon([(x + 18, y + 10), (x + s - 12, y + 18), (x + 18, y + 26)], fill="#ef4444")
+    return im
 
 
-@buscaminas.command(name="nuevo", description="Genera un tablero de buscaminas con spoilers")
-@app_commands.choices(dificultad=[app_commands.Choice(name="Fácil (6 minas)", value=6),
-                                  app_commands.Choice(name="Normal (10 minas)", value=10),
-                                  app_commands.Choice(name="Difícil (16 minas)", value=16)])
-async def minas_nuevo(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[int]] = None):
-    n = dificultad.value if dificultad else 10
-    await inter.response.send_message(f"💣 **Buscaminas** · {n} minas. Toca las casillas para descubrirlas.\n" + minas_tablero(8, n))
+def _parse_casilla(txt):
+    m = re.fullmatch(r"([a-hA-H])\s*([1-8])", txt.strip())
+    return (int(m.group(2)) - 1, "abcdefgh".index(m.group(1).lower())) if m else None
+
+
+async def minas_mostrar(inter, m, extra=""):
+    vista = None
+    if m.perdio or m.gano:
+        vista = OtraVez([inter.user.id], lambda i, n=m.niv: minas_empezar(i, n))
+        if m.gano:
+            extra = "🏆 **¡Despejaste todo el campo!**\n" + economia.premio_txt(inter.guild_id, inter.user.id, "buscaminas", m.niv, 80)
+        else:
+            economia.derrota(inter.guild_id, inter.user.id)
+    estado = "💥 **¡Boom! Pisaste una mina.**" if m.perdio else extra
+    e = emb(f"💣 Buscaminas · {NOMBRE_NIV[m.niv]}", f"{m.minas_n} minas. {estado}")
+    if Image:
+        await enviar_img(inter, e, minas_imagen(m), "minas.png", vista)
+    else:
+        await responder(inter, vista, embed=e)
+
+
+async def minas_empezar(inter, n):
+    _minas[inter.user.id] = m = Minas(MINAS_NIV[n], n)
+    await minas_mostrar(inter, m, "Usa `/buscaminas abrir` con una casilla, por ejemplo `C4`.")
+
+
+@buscaminas.command(name="nuevo", description="Normal: 12 minas. Difícil: 16. Extremo: 22")
+@app_commands.choices(dificultad=NIV)
+async def minas_nuevo(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await minas_empezar(inter, nivel(dificultad))
+
+
+@buscaminas.command(name="abrir", description="Abre una casilla (ejemplo: C4)")
+@app_commands.describe(casilla="Columna A-H y fila 1-8, por ejemplo C4")
+async def minas_abrir(inter: discord.Interaction, casilla: str):
+    m = _minas.get(inter.user.id)
+    pos = _parse_casilla(casilla)
+    if not m or m.perdio or m.gano:
+        return await inter.response.send_message("No tienes partida. Usa `/buscaminas nuevo`.", ephemeral=True)
+    if pos is None:
+        return await inter.response.send_message("Escribe una casilla como `C4` (columna A-H, fila 1-8).", ephemeral=True)
+    m.abrir(*pos)
+    await minas_mostrar(inter, m)
+
+
+@buscaminas.command(name="bandera", description="Pon o quita una bandera (ejemplo: C4)")
+@app_commands.describe(casilla="Columna A-H y fila 1-8, por ejemplo C4")
+async def minas_bandera(inter: discord.Interaction, casilla: str):
+    m = _minas.get(inter.user.id)
+    pos = _parse_casilla(casilla)
+    if not m or m.perdio or m.gano:
+        return await inter.response.send_message("No tienes partida. Usa `/buscaminas nuevo`.", ephemeral=True)
+    if pos is None or pos in m.abierto:
+        return await inter.response.send_message("Casilla no válida.", ephemeral=True)
+    m.bandera.symmetric_difference_update({pos})
+    await minas_mostrar(inter, m)
 
 
 # ============================================================ ADIVINA QUIÉN
@@ -3303,17 +4567,51 @@ ANIMALES = {
 ATRIBUTOS = {"mamifero": "¿Es un mamífero?", "ave": "¿Es un ave?", "pez": "¿Es un pez?", "reptil": "¿Es un reptil?",
              "vuela": "¿Puede volar?", "nada": "¿Nada?", "domestico": "¿Es doméstico?", "carnivoro": "¿Come carne?",
              "grande": "¿Es grande?", "peludo": "¿Tiene pelo?"}
+QUIEN_NIV = {"normal": 8, "dificil": 5, "extremo": 3}
 _quien = {}
 quien = app_commands.Group(name="quien", description="Adivina qué animal pensó el bot")
 
 
-@quien.command(name="nuevo", description="El bot piensa un animal; tienes 8 preguntas")
-async def quien_nuevo(inter: discord.Interaction):
-    _quien[inter.user.id] = {"a": random.choice(list(ANIMALES)), "q": [], "n": 8}
-    lista = " ".join(e for e, _ in ANIMALES.values())
-    await inter.response.send_message(embed=emb(
-        "🕵️ Adivina quién", f"Pensé un animal de esta lista:\n{lista}\n\nPregunta con `/quien preguntar` (8 preguntas) "
-        "y adivina con `/quien adivinar`."))
+def quien_posibles(st):
+    return {n for n, (_, a) in ANIMALES.items() if all((k in a) == r for k, r in st["q"])}
+
+
+def quien_imagen(posibles, revelar=None):
+    cols, cw, ch = 6, 104, 96
+    filas = (len(ANIMALES) + cols - 1) // cols
+    im = Image.new("RGB", (cols * cw + 8, filas * ch + 8), "#0f172a")
+    d = ImageDraw.Draw(im)
+    for i, (n, (e, _)) in enumerate(ANIMALES.items()):
+        x, y = 8 + (i % cols) * cw - 4, 8 + (i // cols) * ch - 4
+        vivo = n in posibles
+        fondo = "#fde68a" if revelar == n else ("#1e293b" if vivo else "#0b1220")
+        d.rounded_rectangle([x, y, x + cw - 8, y + ch - 8], 10, fill=fondo, outline="#475569" if vivo else "#1f2937")
+        icono_ = emoji_img(e, 52)
+        if icono_ is not None:
+            if not vivo:
+                icono_ = icono_.convert("LA").convert("RGBA")
+                icono_.putalpha(70)
+            im.paste(icono_, (int(x + (cw - 8 - 52) / 2), y + 6), icono_)
+        else:
+            centrar(d, x + (cw - 8) / 2, y + 28, n[:2].upper(), "#e2e8f0" if vivo else "#475569", fuente(26))
+        centrar(d, x + (cw - 8) / 2, y + ch - 24, n, ("#0f172a" if revelar == n else "#e2e8f0") if vivo else "#475569", fuente(13))
+        if not vivo:
+            d.line([x + 14, y + 12, x + cw - 22, y + ch - 20], fill="#ef4444", width=3)
+    return im
+
+
+async def quien_empezar(inter, n):
+    _quien[inter.user.id] = st = {"a": random.choice(list(ANIMALES)), "q": [], "n": QUIEN_NIV[n], "niv": n}
+    e = emb(f"🕵️ Adivina quién · {NOMBRE_NIV[n]}", f"Pensé un animal de este tablero. Tienes **{st['n']}** preguntas con `/quien preguntar`.\n"
+            "Adivina con `/quien adivinar` (si fallas, pierdes).")
+    await enviar_img(inter, e, quien_imagen(set(ANIMALES)) if Image else None, "quien.png")
+
+
+@quien.command(name="nuevo", description="Normal: 8 preguntas. Difícil: 5. Extremo: 3")
+@app_commands.choices(dificultad=NIV)
+async def quien_nuevo(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await quien_empezar(inter, nivel(dificultad))
 
 
 @quien.command(name="preguntar", description="Haz una pregunta de sí o no")
@@ -3327,10 +4625,10 @@ async def quien_preguntar(inter: discord.Interaction, atributo: app_commands.Cho
     si = atributo.value in ANIMALES[st["a"]][1]
     st["q"].append((atributo.value, si))
     st["n"] -= 1
-    quedan = [e for n, (e, a) in ANIMALES.items() if all((k in a) == r for k, r in st["q"])]
-    await inter.response.send_message(embed=emb(
-        "🕵️ Adivina quién", f"{ATRIBUTOS[atributo.value]} → **{'Sí' if si else 'No'}**\n\n"
-        f"Posibles: {' '.join(quedan)}\nPreguntas restantes: {st['n']}"))
+    pos = quien_posibles(st)
+    e = emb(f"🕵️ Adivina quién · {NOMBRE_NIV[st['niv']]}", f"{ATRIBUTOS[atributo.value]} → **{'Sí' if si else 'No'}**\n"
+            f"Quedan **{len(pos)}** posibles · Preguntas restantes: **{st['n']}**")
+    await enviar_img(inter, e, quien_imagen(pos) if Image else None, "quien.png")
 
 
 @quien.command(name="adivinar", description="Di qué animal es")
@@ -3341,10 +4639,15 @@ async def quien_adivinar(inter: discord.Interaction, animal: str):
         return await inter.response.send_message("No tienes partida. Usa `/quien nuevo`.", ephemeral=True)
     a = norm(animal)
     if a not in ANIMALES:
-        return await inter.response.send_message("Ese animal no está en la lista.", ephemeral=True)
+        return await inter.response.send_message("Ese animal no está en el tablero.", ephemeral=True)
     _quien.pop(inter.user.id)
-    e = ANIMALES[st["a"]][0]
-    await inter.response.send_message(f"🎉 ¡Sí! Era {e} **{st['a']}**." if a == st["a"] else f"❌ No era {ANIMALES[a][0]}. Era {e} **{st['a']}**.")
+    ok = a == st["a"]
+    prem = economia.premio_txt(inter.guild_id, inter.user.id, "quien", st["niv"], 35 + st["n"] * 5) if ok else ""
+    if not ok:
+        economia.derrota(inter.guild_id, inter.user.id)
+    e = emb("🎉 ¡Sí!" if ok else "❌ No era ese", f"Era {ANIMALES[st['a']][0]} **{st['a']}**.\n{prem}")
+    await enviar_img(inter, e, quien_imagen({st["a"]}, st["a"]) if Image else None, "quien.png",
+                     OtraVez([inter.user.id], lambda i, n=st["niv"]: quien_empezar(i, n)))
 
 
 @quien_adivinar.autocomplete("animal")
@@ -3356,23 +4659,31 @@ async def quien_auto(inter: discord.Interaction, actual: str):
 _sol = {}
 solitario = app_commands.Group(name="solitario", description="Solitario Klondike")
 ROJOS = (1, 2)
+SOL_NIV = {"normal": (1, 99), "dificil": (3, 99), "extremo": (3, 1)}   # cartas por robo, pasadas al mazo
 
 
 class Klondike:
-    def __init__(self):
+    def __init__(self, niv="normal"):
         mazo = [(r, s) for r in range(1, 14) for s in range(4)]
         random.shuffle(mazo)
         self.col = [[[mazo.pop(), False] for _ in range(i + 1)] for i in range(7)]
         for c in self.col:
             c[-1][1] = True
-        self.mazo, self.desc, self.fund = mazo, [], [0] * 4
+        self.mazo, self.desc, self.fund, self.niv = mazo, [], [0] * 4, niv
+        self.k, self.max_pasadas = SOL_NIV[niv]
+        self.pasadas = 1
 
     def robar(self):
-        if self.mazo:
-            self.desc.append(self.mazo.pop())
-        elif self.desc:
+        if not self.mazo:
+            if not self.desc:
+                return "No quedan cartas."
+            if self.pasadas >= self.max_pasadas:
+                return "No quedan más pasadas por el mazo."
             self.mazo, self.desc = self.desc[::-1], []
+            self.pasadas += 1
+        for _ in range(min(self.k, len(self.mazo))):
             self.desc.append(self.mazo.pop())
+        return None
 
     @staticmethod
     def cabe(carta, col):
@@ -3444,7 +4755,7 @@ def carta_dibujo(d, x, y, carta, w=60, h=84, boca=True):
     r, s = carta
     col = "#c81e1e" if s in ROJOS else "#111111"
     d.rounded_rectangle([x, y, x + w, y + h], 6, fill="#fafafa", outline="#222", width=2)
-    d.text((x + 5, y + 3), RANGOS[r - 1], fill=col, font=fuente(17))
+    d.text((x + 5, y + 3), RANGOS[r - 1], fill=col, font=fuente(max(14, w // 3)))
     palo(d, s, x + w / 2, y + h * .62, w * .26, col)
 
 
@@ -3455,7 +4766,11 @@ def solitario_imagen(g):
     d = ImageDraw.Draw(im)
     carta_dibujo(d, 6, 8, (1, 0) if g.mazo else None, boca=False)
     centrar(d, 36, 52, str(len(g.mazo)), "#dbeafe", fuente(16))
-    carta_dibujo(d, 72, 8, g.desc[-1] if g.desc else None)
+    visibles = g.desc[-g.k:] if g.desc else []
+    for i, c in enumerate(visibles):
+        carta_dibujo(d, 72 + i * 14, 8, c)
+    if not visibles:
+        carta_dibujo(d, 72, 8, None)
     for s in range(4):
         x = 6 + (3 + s) * 66
         carta_dibujo(d, x, 8, (g.fund[s], s) if g.fund[s] else None)
@@ -3481,29 +4796,39 @@ def solitario_texto(g):
 
 
 async def solitario_mostrar(inter, g, extra=""):
-    e = emb("🂡 Solitario", extra or "Roba con `/solitario robar` y mueve con `/solitario mover`.")
+    pas = f" · Pasada {g.pasadas}" + ("/1" if g.max_pasadas == 1 else "")
+    vista = None
     if g.gano():
-        e.description = "🎉 ¡Completaste el solitario!"
+        extra = "🎉 ¡Completaste el solitario!\n" + economia.premio_txt(inter.guild_id, inter.user.id, "solitario", g.niv, 300)
+        vista = OtraVez([inter.user.id], lambda i, n=g.niv: sol_empezar(i, n))
+    e = emb(f"🂡 Solitario · {NOMBRE_NIV[g.niv]}", extra or f"Roba {g.k} carta(s) por vez{pas}.")
     if Image:
-        e.set_image(url="attachment://sol.png")
-        await inter.response.send_message(embed=e, file=archivo(solitario_imagen(g), "sol.png"))
+        await enviar_img(inter, e, solitario_imagen(g), "sol.png", vista)
     else:
         e.description += "\n" + solitario_texto(g)
-        await inter.response.send_message(embed=e)
+        await responder(inter, vista, embed=e)
 
 
-@solitario.command(name="nuevo", description="Reparte un solitario nuevo")
-async def sol_nuevo(inter: discord.Interaction):
-    _sol[inter.user.id] = g = Klondike()
+async def sol_empezar(inter, n):
+    _sol[inter.user.id] = g = Klondike(n)
     await solitario_mostrar(inter, g)
 
 
-@solitario.command(name="robar", description="Roba una carta del mazo al descarte")
+@solitario.command(name="nuevo", description="Normal: robas 1. Difícil: robas 3. Extremo: robas 3 y una sola pasada")
+@app_commands.choices(dificultad=NIV)
+async def sol_nuevo(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None):
+    if await economia.canal_ok(inter, "juegos"):
+        await sol_empezar(inter, nivel(dificultad))
+
+
+@solitario.command(name="robar", description="Roba cartas del mazo al descarte")
 async def sol_robar(inter: discord.Interaction):
     g = _sol.get(inter.user.id)
     if not g:
         return await inter.response.send_message("No tienes partida. Usa `/solitario nuevo`.", ephemeral=True)
-    g.robar()
+    error = g.robar()
+    if error:
+        return await inter.response.send_message(f"⚠️ {error}", ephemeral=True)
     await solitario_mostrar(inter, g)
 
 
@@ -3526,7 +4851,17 @@ async def sol_mover(inter: discord.Interaction, desde: app_commands.Choice[str],
 
 # ===================================================================== UNO
 COL_UNO = {"R": "🟥", "Y": "🟨", "G": "🟩", "B": "🟦", "W": "⬛"}
-_uno = {}
+HEX_UNO = {"R": "#dc2626", "Y": "#eab308", "G": "#16a34a", "B": "#2563eb", "W": "#1f2937"}
+UNO_MANO = {"normal": 7, "dificil": 10, "extremo": 14}
+
+
+class BotUno:
+    """Jugador controlado por Foxy Bot."""
+
+    def __init__(self, n):
+        self.id = -n
+        self.display_name = self.mention = f"🤖 Foxy {n}"
+        self.bot = True
 
 
 def uno_mazo():
@@ -3544,16 +4879,61 @@ def uno_txt(c):
     return f"{COL_UNO[c[0]]} {c[1]}"
 
 
+def uno_carta_dibujo(d, x, y, c, w=70, h=100):
+    d.rounded_rectangle([x, y, x + w, y + h], 8, fill=HEX_UNO[c[0]], outline="#f9fafb", width=3)
+    if c[0] == "W":
+        for i, col in enumerate(("R", "Y", "G", "B")):
+            d.pieslice([x + w * .15, y + h * .2, x + w * .85, y + h * .8], i * 90, i * 90 + 90, fill=HEX_UNO[col])
+    else:
+        d.ellipse([x + w * .15, y + h * .2, x + w * .85, y + h * .8], fill="#f9fafb")
+    v, f = c[1], fuente(max(14, int(w * .36)))
+    cx, cy, col = x + w / 2, y + h / 2, HEX_UNO[c[0]] if c[0] != "W" else "#111827"
+    if v == "⊘":
+        d.ellipse([cx - w * .22, cy - w * .22, cx + w * .22, cy + w * .22], outline=col, width=max(3, w // 14))
+        d.line([cx - w * .16, cy + w * .16, cx + w * .16, cy - w * .16], fill=col, width=max(3, w // 14))
+    elif v == "⇄":
+        a = w * .2
+        d.polygon([(cx - a, cy - a * .6), (cx + a * .3, cy - a * .6), (cx + a * .3, cy - a * 1.1), (cx + a * 1.1, cy - a * .25), (cx + a * .3, cy + a * .2), (cx + a * .3, cy - a * .2), (cx - a, cy - a * .2)], fill=col)
+        d.polygon([(cx + a, cy + a * .6), (cx - a * .3, cy + a * .6), (cx - a * .3, cy + a * 1.1), (cx - a * 1.1, cy + a * .25), (cx - a * .3, cy - a * .2), (cx - a * .3, cy + a * .2), (cx + a, cy + a * .2)], fill=col)
+    elif v != "🌈":
+        centrar(d, cx, cy, v, col, f)
+    if v.isdigit() or v.startswith("+"):
+        d.text((x + 6, y + 4), v, fill="#f9fafb", font=fuente(max(12, w // 5)))
+
+
+def uno_mesa_imagen(j):
+    im = Image.new("RGB", (330, 230), "#0f172a")
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([20, 40, 110, 190], 10, fill="#111827", outline="#f9fafb", width=3)
+    centrar(d, 65, 115, "UNO", "#f97316", fuente(26))
+    uno_carta_dibujo(d, 150, 30, j.desc[-1], 110, 160)
+    d.rounded_rectangle([20, 200, 310, 216], 6, fill=HEX_UNO[j.color])
+    centrar(d, 165, 208, f"Color actual · mazo {len(j.mazo)}", "#f9fafb", fuente(12))
+    return im
+
+
+def uno_mano_imagen(cartas):
+    por, w, h, paso = 8, 70, 100, 44
+    filas = (len(cartas) + por - 1) // por
+    im = Image.new("RGB", (por * paso + w - paso + 20, filas * (h + 14) + 10), "#0f172a")
+    d = ImageDraw.Draw(im)
+    for i, c in enumerate(cartas):
+        uno_carta_dibujo(d, 10 + (i % por) * paso, 8 + (i // por) * (h + 14), c, w, h)
+    return im
+
+
 class UnoJuego:
-    def __init__(self, jugadores):
-        self.p = jugadores
-        self.mazo = uno_mazo()
-        self.mano = {u.id: [self.sacar() for _ in range(7)] for u in jugadores}
+    def __init__(self, jugadores, mano=7, niv="normal", gid=None):
+        self.p, self.niv, self.gid, self.mano0 = jugadores, niv, gid, mano
+        self.mazo = uno_mazo() + (uno_mazo() if mano * len(jugadores) > 40 else [])
+        random.shuffle(self.mazo)
+        self.mano = {u.id: [self.sacar() for _ in range(mano)] for u in jugadores}
         c = self.sacar()
         while c[0] == "W" or not c[1].isdigit():
             self.mazo.insert(0, c)
             c = self.sacar()
         self.desc, self.color, self.t, self.dir, self.ganador, self.msg = [c], c[0], 0, 1, None, None
+        self.premio, self.lock = "", asyncio.Lock()
 
     def sacar(self):
         if not self.mazo:
@@ -3573,6 +4953,16 @@ class UnoJuego:
     def puede(self, c):
         return c[0] == "W" or c[0] == self.color or c[1] == self.desc[-1][1]
 
+    def terminar(self):
+        self.ganador = self.actual()
+        humanos = [u for u in self.p if not getattr(u, "bot", False)]
+        rivales = len(self.p) - 1
+        for u in humanos:
+            if u.id == self.ganador.id:
+                self.premio = economia.premio_txt(self.gid, u.id, "uno", self.niv, 50 + 25 * rivales)
+            else:
+                economia.derrota(self.gid, u.id)
+
     def jugar(self, uid, idx, color=None):
         mano = self.mano[uid]
         if uid != self.actual().id:
@@ -3583,7 +4973,7 @@ class UnoJuego:
         self.desc.append(c)
         self.color = color if c[0] == "W" else c[0]
         if not mano:
-            self.ganador = self.actual()
+            self.terminar()
             return None
         if c[1] == "⊘":
             self.avanzar(2)
@@ -3606,12 +4996,76 @@ class UnoJuego:
         self.avanzar()
         return None
 
-    def embed(self):
+    # ---------------------------------------------------------- inteligencia de los bots
+    def elegir_bot(self, uid):
+        mano = self.mano[uid]
+        ops = [i for i, c in enumerate(mano) if self.puede(c)]
+        if not ops:
+            return None, None
+        sig = self.p[(self.t + self.dir) % len(self.p)]
+        ataque = len(self.mano[sig.id]) <= 2
+
+        def valor(i):
+            c = mano[i]
+            v = random.random()
+            if self.niv == "normal":
+                return v
+            if c[1] in ("+2", "+4", "⊘", "⇄"):
+                v += 3 + (6 if ataque else 0)
+            if c[0] != "W":
+                v += 0.5 * sum(1 for x in mano if x[0] == c[0]) + (1 if c[1].isdigit() and int(c[1]) > 5 else 0)
+            elif self.niv == "extremo" and len(ops) > 1:
+                v -= 6                                    # guarda los comodines mientras pueda
+            return v
+
+        i = max(ops, key=valor)
+        color = None
+        if mano[i][0] == "W":
+            cuenta = Counter(x[0] for x in mano if x[0] != "W")
+            color = cuenta.most_common(1)[0][0] if cuenta else random.choice("RYGB")
+        return i, color
+
+    async def correr_bots(self):
+        async with self.lock:
+            while not self.ganador and getattr(self.actual(), "bot", False):
+                await asyncio.sleep(1.4)
+                u = self.actual()
+                i, color = self.elegir_bot(u.id)
+                if i is None:
+                    self.robar(u.id)
+                else:
+                    self.jugar(u.id, i, color)
+                if self.msg:
+                    try:
+                        await self.msg.edit(**uno_kw(self, fin=bool(self.ganador)))
+                    except Exception:
+                        pass
+
+    def paquete(self):
         if self.ganador:
-            return emb("🃏 UNO", f"🏆 ¡Ganó **{self.ganador.display_name}**!")
-        filas = "\n".join(f"{'👉 ' if u.id == self.actual().id else '▫️ '}{u.display_name}: {len(self.mano[u.id])} cartas" for u in self.p)
-        return emb("🃏 UNO", f"Carta en mesa: **{uno_txt(self.desc[-1])}** · Color: {COL_UNO[self.color]}\n"
-                             f"Turno de {self.actual().mention}\n\n{filas}")
+            e = emb(f"🃏 UNO · {NOMBRE_NIV[self.niv]}", f"🏆 ¡Ganó **{self.ganador.display_name}**!\n{self.premio}")
+        else:
+            filas = "\n".join(f"{'👉 ' if u.id == self.actual().id else '▫️ '}{u.display_name}: {len(self.mano[u.id])} cartas" for u in self.p)
+            e = emb(f"🃏 UNO · {NOMBRE_NIV[self.niv]}", f"Turno de {self.actual().mention}\n\n{filas}")
+        if Image:
+            e.set_image(url="attachment://uno.png")
+            return e, archivo(uno_mesa_imagen(self), "uno.png")
+        e.description += f"\nCarta en mesa: **{uno_txt(self.desc[-1])}** · Color: {COL_UNO[self.color]}"
+        return e, None
+
+
+def uno_kw(juego, fin=False):
+    e, f = juego.paquete()
+    kw = {"embed": e, "view": RevanchaUno(juego) if fin else VistaUno(juego)}
+    if f:
+        kw["attachments"] = [f]
+    return kw
+
+
+def tarea(coro):
+    t = asyncio.ensure_future(coro)
+    t.add_done_callback(lambda x: x.exception() if not x.cancelled() else None)
+    return t
 
 
 class SelectUno(discord.ui.Select):
@@ -3645,13 +5099,14 @@ class ColorUno(discord.ui.View):
 async def terminar_jugada(inter, juego, uid, idx, color):
     error = juego.jugar(uid, idx, color)
     if error:
-        return await inter.response.edit_message(content=f"⚠️ {error}", view=None)
-    await inter.response.edit_message(content="✅ Jugada hecha", view=None)
+        return await inter.response.edit_message(content=f"⚠️ {error}", view=None, attachments=[])
+    await inter.response.edit_message(content="✅ Jugada hecha", view=None, attachments=[])
     if juego.msg:
         try:
-            await juego.msg.edit(embed=juego.embed(), view=None if juego.ganador else VistaUno(juego))
+            await juego.msg.edit(**uno_kw(juego, fin=bool(juego.ganador)))
         except Exception:
             pass
+    tarea(juego.correr_bots())
 
 
 class VistaUno(discord.ui.View):
@@ -3664,27 +5119,51 @@ class VistaUno(discord.ui.View):
         j = self.juego
         if inter.user.id not in j.mano:
             return await inter.response.send_message("No estás en esta partida.", ephemeral=True)
-        cartas = "  ".join(uno_txt(c) for c in j.mano[inter.user.id])
+        cartas = j.mano[inter.user.id]
         v = discord.ui.View(timeout=120)
-        if inter.user.id == j.actual().id and any(j.puede(c) for c in j.mano[inter.user.id]):
+        if inter.user.id == j.actual().id and any(j.puede(c) for c in cartas):
             v.add_item(SelectUno(j, inter.user.id))
-        await inter.response.send_message(f"**Tu mano:**\n{cartas}\n\nMesa: **{uno_txt(j.desc[-1])}** · Color {COL_UNO[j.color]}", view=v, ephemeral=True)
+        kw = {"content": f"**Tu mano** ({len(cartas)}) · Mesa: **{uno_txt(j.desc[-1])}** · Color {COL_UNO[j.color]}", "view": v, "ephemeral": True}
+        if Image:
+            kw["file"] = archivo(uno_mano_imagen(cartas), "mano.png")
+        else:
+            kw["content"] += "\n" + "  ".join(uno_txt(c) for c in cartas)
+        await inter.response.send_message(**kw)
 
     @discord.ui.button(label="➕ Robar y pasar", style=discord.ButtonStyle.secondary)
     async def robar(self, inter, button):
         error = self.juego.robar(inter.user.id) if inter.user.id in self.juego.mano else "No estás en esta partida."
         if error:
             return await inter.response.send_message(error, ephemeral=True)
-        await inter.response.edit_message(embed=self.juego.embed(), view=VistaUno(self.juego))
+        await inter.response.edit_message(**uno_kw(self.juego))
+        tarea(self.juego.correr_bots())
+
+
+class RevanchaUno(discord.ui.View):
+    def __init__(self, juego):
+        super().__init__(timeout=600)
+        self.juego = juego
+
+    @discord.ui.button(label="🔁 Revancha", style=discord.ButtonStyle.success)
+    async def revancha(self, inter, button):
+        j = self.juego
+        if inter.user.id not in j.mano:
+            return await inter.response.send_message("Solo quienes jugaron pueden pedir revancha.", ephemeral=True)
+        nuevo = UnoJuego(j.p, j.mano0, j.niv, j.gid)
+        await inter.response.edit_message(**uno_kw(nuevo))
+        nuevo.msg = inter.message
+        tarea(nuevo.correr_bots())
 
 
 class LobbyUno(Vista):
-    def __init__(self, host):
+    def __init__(self, host, niv="normal", bots=0, gid=None):
         super().__init__(timeout=600)
-        self.host, self.jugadores_ = host, [host]
+        self.host, self.niv, self.gid = host, niv, gid
+        self.jugadores_ = [host] + [BotUno(i + 1) for i in range(min(bots, 5))]
 
     def e(self):
-        return emb("🃏 UNO", "Jugadores:\n" + "\n".join(f"• {u.display_name}" for u in self.jugadores_) + "\n\nPulsa **Unirme** (2 a 6 jugadores).")
+        return emb(f"🃏 UNO · {NOMBRE_NIV[self.niv]}", f"Cada jugador empieza con **{UNO_MANO[self.niv]}** cartas. Los bots juegan según la dificultad.\n\nJugadores:\n"
+                   + "\n".join(f"• {u.display_name}" for u in self.jugadores_) + "\n\n**Unirme** (personas) · **🤖 Añadir bot** (anfitrión) · 2 a 6 jugadores.")
 
     @discord.ui.button(label="Unirme", style=discord.ButtonStyle.success)
     async def unirse(self, inter, button):
@@ -3693,24 +5172,39 @@ class LobbyUno(Vista):
         self.jugadores_.append(inter.user)
         await inter.response.edit_message(embed=self.e(), view=self)
 
+    @discord.ui.button(label="🤖 Añadir bot", style=discord.ButtonStyle.secondary)
+    async def anadir_bot(self, inter, button):
+        if inter.user.id != self.host.id:
+            return await inter.response.send_message("Solo el anfitrión añade bots.", ephemeral=True)
+        if len(self.jugadores_) >= 6:
+            return await inter.response.send_message("La mesa está llena.", ephemeral=True)
+        self.jugadores_.append(BotUno(sum(1 for u in self.jugadores_ if getattr(u, "bot", False)) + 1))
+        await inter.response.edit_message(embed=self.e(), view=self)
+
     @discord.ui.button(label="Empezar", style=discord.ButtonStyle.primary)
     async def empezar(self, inter, button):
         if inter.user.id != self.host.id:
             return await inter.response.send_message("Solo quien creó la mesa puede empezar.", ephemeral=True)
         if len(self.jugadores_) < 2:
-            return await inter.response.send_message("Faltan jugadores (mínimo 2).", ephemeral=True)
-        juego = UnoJuego(self.jugadores_)
-        await inter.response.edit_message(embed=juego.embed(), view=VistaUno(juego))
+            return await inter.response.send_message("Faltan jugadores: añade un 🤖 bot o espera a alguien.", ephemeral=True)
+        juego = UnoJuego(self.jugadores_, UNO_MANO[self.niv], self.niv, self.gid)
+        await inter.response.edit_message(**uno_kw(juego))
         juego.msg = inter.message
         self.stop()
+        tarea(juego.correr_bots())
 
 
-uno = app_commands.Group(name="uno", description="UNO para 2 a 6 personas")
+uno = app_commands.Group(name="uno", description="UNO para 2 a 6 jugadores, con bots opcionales")
 
 
-@uno.command(name="crear", description="Abre una mesa de UNO")
-async def uno_crear(inter: discord.Interaction):
-    v = LobbyUno(inter.user)
+@uno.command(name="crear", description="Abre una mesa de UNO (Normal 7 cartas, Difícil 10, Extremo 14)")
+@app_commands.choices(dificultad=NIV)
+@app_commands.describe(bots="Bots que se sientan ya en la mesa (0 a 5)")
+async def uno_crear(inter: discord.Interaction, dificultad: Optional[app_commands.Choice[str]] = None,
+                    bots: Optional[app_commands.Range[int, 0, 5]] = 0):
+    if not await economia.canal_ok(inter, "juegos"):
+        return
+    v = LobbyUno(inter.user, nivel(dificultad), bots or 0, inter.guild_id)
     await responder(inter, v, embed=v.e())
 
 
@@ -3721,10 +5215,13 @@ juegos_grupo = app_commands.Group(name="juegos", description="Lista de todos los
 @juegos_grupo.command(name="lista", description="Muestra todos los juegos disponibles")
 async def juegos_lista(inter: discord.Interaction):
     await inter.response.send_message(embed=emb("🎮 Juegos de Foxy Bot", (
+        "Los juegos nuevos tienen dificultad **Normal**, **Difícil** y **Extremo**.\n\n"
         "♟️ `/ajedrez` · 🎲 `/domino` · 🔤 `/ahorcado`\n"
         "🟩 `/wordle` · 🃏 `/uno` · 🕵️ `/quien` · 🂡 `/solitario`\n"
         "⭕ `/tresenraya` · 🔴 `/conecta4` · 🧠 `/memoria` · ❓ `/trivia`\n"
-        "🂠 `/blackjack` · 🔐 `/mastermind` · 🎴 `/mayormenor` · 💣 `/buscaminas`")), ephemeral=True)
+        "🂠 `/blackjack` · 🔐 `/mastermind` · 🎴 `/mayormenor` · 💣 `/buscaminas`\n\n"
+        "💰 **Ganas Foxcoins** en cada victoria (más con dificultad alta). Gástalas en `/tienda` o apuéstalas en `/casino`.\n"
+        "`/diario` · `/balance` · `/perfil` · `/ranking` · `/inventario`")), ephemeral=True)
 
 
 def grupos():
@@ -3762,6 +5259,7 @@ from discord.ext import tasks
 
 import motor
 import ahorcado
+import economia
 import juegos
 import info as foxy_info
 import domino
@@ -3993,10 +5491,33 @@ def registrar(p: Partida, ganador):
     _guardar(RUTA_STATS, STATS)
 
 
+async def premiar_ajedrez(p: Partida, ganador):
+    """Monedas por ganar (según el ELO del bot) y mensaje en el canal de la partida."""
+    lineas = []
+    for color in (chess.WHITE, chess.BLACK):
+        uid = p.id_de(color)
+        if uid is None:
+            continue
+        if ganador is not None and ganador == color:
+            nivel = "normal" if not p.vs_bot or p.elo <= 600 else ("dificil" if p.elo <= 800 else "extremo")
+            t = economia.premio_txt(p.guild_id, uid, "ajedrez", nivel, 60 if p.vs_bot else 40)
+            if t:
+                lineas.append(f"<@{uid}> {t}")
+        elif ganador is not None:
+            economia.derrota(p.guild_id, uid)
+    if lineas:
+        try:
+            ch = bot.get_channel(p.canal_id) or await bot.fetch_channel(p.canal_id)
+            await ch.send("\n".join(lineas), allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            pass
+
+
 async def cerrar_partida(p: Partida, ganador, texto=""):
     for u in p.humanos:
         partidas.pop((p.guild_id, u), None)
     guardar_partidas()
+    await premiar_ajedrez(p, ganador)
     cfg = get_cfg(p.guild_id)
     if cfg["estadisticas"]:
         registrar(p, ganador)
@@ -4309,7 +5830,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos()):
+        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos()):
             self.tree.add_command(g)
         domino.iniciar(self)
         ahorcado.iniciar(self)
@@ -4342,7 +5863,8 @@ async def cmd_foxy_ayuda(inter: discord.Interaction):
         "♟️ **Ajedrez** · `/ajedrez ayuda`, `/ajedrez jugar`, `/entrenador lecciones`\n"
         "🎲 **Dominó** · `/domino ayuda`, `/domino crear`\n"
         "🔤 **Ahorcado** · `/ahorcado ayuda`, `/ahorcado jugar`\n"
-        "🎮 **12 juegos más** (Wordle, UNO, Solitario, Conecta 4…) · `/juegos lista`\n\n"
+        "🎮 **12 juegos más** (Wordle, UNO con bots, Solitario, Conecta 4…) · `/juegos lista`\n"
+        "💰 **Economía**: ganas 🦊 Foxcoins jugando · `/diario` `/balance` `/tienda` `/casino` `/ranking`\n\n"
         "Cada juego se configura con su comando `-config` (requiere Gestionar servidor).\n"
         "Más información: `/foxy info`",
         ephemeral=True)
