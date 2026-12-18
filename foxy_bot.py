@@ -1360,7 +1360,7 @@ def tienda(cat, items, moneda="🦊", gid_nombre="Foxcoins"):
     W, H = 20 + cols * 250, 70 + filas * 190
     im = grad3(W, H, ["#1e1b4b", "#312e81", "#0f172a"]).convert("RGBA")
     d = ImageDraw.Draw(im)
-    d.text((24, 16), {"consumibles": "🧪 Consumibles", "titulos": "Títulos", "marcos": "Marcos de perfil", "fondos": "Fondos de perfil", "servidor": "Del servidor"}.get(cat, cat).replace("🧪 ", ""), fill="#ffffff", font=fuente(30))
+    d.text((24, 16), {"consumibles": "🧪 Consumibles", "titulos": "Títulos", "marcos": "Marcos de perfil", "fondos": "Fondos de perfil", "servidor": "Del servidor", "estilos": "Estilos completos", "titulos": "Títulos"}.get(cat, cat).replace("🧪 ", ""), fill="#ffffff", font=fuente(30))
     for i, (k, it) in enumerate(items):
         x, y = 14 + (i % cols) * 250, 64 + (i // cols) * 190
         panel(im, [x, y, x + 236, y + 176], 16, fill=(15, 23, 42, 220))
@@ -1921,15 +1921,28 @@ async def cmd_diario(inter: discord.Interaction):
     await inter.response.send_message(embed=_emb("🎁 Recompensa diaria", f"+**{fmt(bono)}** {mo(inter.guild_id)}\nRacha: **{u['racha']}** días (hasta 7 sube el bono)", color(inter.guild_id)))
 
 
-@app_commands.command(name="ranking", description="Los 10 más ricos del servidor")
+@app_commands.command(name="ranking", description="Los 10 más ricos del servidor, con su marco y nivel")
 @app_commands.guild_only()
 async def cmd_ranking(inter: discord.Interaction):
-    us = srv(inter.guild_id)["u"]
+    g = inter.guild_id
+    us = srv(g)["u"]
     top = sorted(us.items(), key=lambda kv: kv[1].get("m", 0), reverse=True)[:10]
     medallas = ["🥇", "🥈", "🥉"] + ["▫️"] * 7
-    filas = [f"{medallas[i]} <@{uid}> · **{fmt(d.get('m', 0))}** {mo(inter.guild_id)}" for i, (uid, d) in enumerate(top)]
-    await inter.response.send_message(embed=_emb("🏆 Ranking de Foxy", "\n".join(filas) or "Todavía no hay nadie."),
-                                      allowed_mentions=discord.AllowedMentions.none())
+    filas, lineas = [], []
+    for i, (uid, d) in enumerate(top):
+        u = usr(g, int(uid))
+        mem = inter.guild.get_member(int(uid)) if inter.guild else None
+        nombre = mem.display_name if mem else f"Jugador {uid[-4:]}"
+        marco, _ = visual(g, u)
+        filas.append((nombre, d.get("m", 0), nivel_de(u["xp"]), marco))
+        lineas.append(f"{medallas[i]} <@{uid}> · **{fmt(d.get('m', 0))}** {mo(g)}")
+    e = _emb("🏆 Ranking de Foxy", "\n".join(lineas) or "Todavía no hay nadie.", color(g))
+    kw = {"allowed_mentions": discord.AllowedMentions.none()}
+    if Image is not None and filas:
+        arte.ACTUAL = cfg(g).get("fuente", "sans")
+        e.set_image(url="attachment://ranking.png")
+        kw["file"] = _archivo(arte.ranking(filas), "ranking.png")
+    await inter.response.send_message(embed=e, **kw)
 
 
 @app_commands.command(name="dar", description="Regala monedas a otra persona (con impuesto configurable)")
@@ -2090,12 +2103,17 @@ async def cmd_tienda(inter: discord.Interaction, categoria: Optional[app_command
         return
     gid = inter.guild_id
     cat = categoria.value if categoria else "consumibles"
-    its = [v for v in todos_items(gid).values() if CATS.get(tipo_de(v)) == cat]
-    filas = "\n".join(f"{v['n']} — **{fmt(v['p'])}** {mo(gid)}\n_{v['d']}_" for v in its) or "Nada en esta categoría todavía."
+    its = [(k, v) for k, v in todos_items(gid).items() if CATS.get(tipo_de(v)) == cat]
+    filas = "\n".join(f"{v['n']} — **{fmt(v['p'])}** {mo(gid)}\n_{v['d']}_" for _, v in its) or "Nada en esta categoría todavía."
     v = discord.ui.View(timeout=300)
     v.add_item(SelectTienda(gid, cat))
-    await inter.response.send_message(embed=_emb(f"🛒 Tienda · {categoria.name if categoria else 'Consumibles'}",
-                                                 filas[:3500] + f"\n\nTienes **{fmt(saldo(gid, inter.user.id))}** {mo(gid)}", color(gid)), view=v)
+    e = _emb(f"🛒 Tienda · {categoria.name if categoria else 'Consumibles'}",
+             filas[:3300] + f"\n\nTienes **{fmt(saldo(gid, inter.user.id))}** {mo(gid)}", color(gid))
+    if Image is not None and its:
+        arte.ACTUAL = cfg(gid).get("fuente", "sans")
+        e.set_image(url="attachment://tienda.png")
+        return await inter.response.send_message(embed=e, view=v, file=_archivo(arte.tienda(cat, its[:12], mo(gid), nm(gid)), "tienda.png"))
+    await inter.response.send_message(embed=e, view=v)
 
 
 async def _auto_equipables(inter, actual):
