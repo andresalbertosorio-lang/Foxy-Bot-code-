@@ -2865,18 +2865,29 @@ cfg_precio.autocomplete("objeto")(_auto_objetos)
 
 
 @tienda.command(name="objeto", description="Muestra u oculta un objeto de fábrica en la tienda")
-@app_commands.choices(objeto=[app_commands.Choice(name=v["n"][:100], value=k) for k, v in eco.ITEMS.items()])
-async def cfg_objeto(inter: discord.Interaction, objeto: app_commands.Choice[str], disponible: bool):
+@app_commands.describe(objeto="Objeto de fábrica (empieza a escribir para buscarlo)", disponible="Si está a la venta o no")
+async def cfg_objeto(inter: discord.Interaction, objeto: str, disponible: bool):
     if not await admin_ok(inter):
         return
+    if objeto not in eco.ITEMS:
+        return await inter.response.send_message("Ese objeto de fábrica no existe. Usa el autocompletado.", ephemeral=True)
+    nombre = eco.ITEMS[objeto]["n"]
     off = eco.cfg(inter.guild_id)["items_off"]
-    if disponible and objeto.value in off:
-        off.remove(objeto.value)
-    elif not disponible and objeto.value not in off:
-        off.append(objeto.value)
+    if disponible and objeto in off:
+        off.remove(objeto)
+    elif not disponible and objeto not in off:
+        off.append(objeto)
     eco.guardar()
-    await inter.response.send_message(f"✅ {objeto.name}: {'a la venta' if disponible else 'oculto'}.", ephemeral=True)
-    await eco.log_admin(inter, f"{objeto.name} {'a la venta' if disponible else 'oculto'}")
+    await inter.response.send_message(f"✅ {nombre}: {'a la venta' if disponible else 'oculto'}.", ephemeral=True)
+    await eco.log_admin(inter, f"{nombre} {'a la venta' if disponible else 'oculto'}")
+
+
+async def _auto_fabrica(inter, actual):
+    a = actual.lower()
+    return [app_commands.Choice(name=v["n"][:100], value=k) for k, v in eco.ITEMS.items() if a in k or a in v["n"].lower()][:25]
+
+
+cfg_objeto.autocomplete("objeto")(_auto_fabrica)
 
 
 # ------------------------------------------------------------------ copias y reinicio
