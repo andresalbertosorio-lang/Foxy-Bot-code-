@@ -877,6 +877,659 @@ def texto():
 if __name__ == "__main__":
     print(texto())
 ''',
+    'arte': r'''"""Foxy Bot — toolkit gráfico (Pillow): fondos, marcos, tarjetas, cartas, perfil, tienda, ruleta y más."""
+import colorsys
+import io
+import math
+import random
+
+try:
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+except Exception:  # sin Pillow no hay imágenes
+    Image = ImageDraw = ImageFilter = ImageFont = None
+
+_F = {}
+
+
+def fuente(t, negrita=True):
+    k = (t, negrita)
+    if k in _F or ImageFont is None:
+        return _F.get(k)
+    rutas = (["/system/fonts/Roboto-Bold.ttf", "/system/fonts/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf"]
+             if negrita else ["/system/fonts/Roboto-Regular.ttf", "/system/fonts/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "DejaVuSans.ttf"])
+    f = None
+    for r in rutas + ["/system/fonts/DroidSans.ttf"]:
+        try:
+            f = ImageFont.truetype(r, t)
+            break
+        except Exception:
+            pass
+    if f is None:
+        try:
+            f = ImageFont.load_default(size=t)
+        except TypeError:
+            f = ImageFont.load_default()
+    _F[k] = f
+    return f
+
+
+def _rgb(c):
+    if isinstance(c, str):
+        c = c.lstrip("#")
+        return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(c[:3])
+
+
+def mezcla(a, b, t):
+    a, b = _rgb(a), _rgb(b)
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def grad(w, h, c1, c2, vertical=True):
+    base, top = Image.new("RGB", (w, h), _rgb(c1)), Image.new("RGB", (w, h), _rgb(c2))
+    m = Image.linear_gradient("L")
+    m = m.resize((w, h)) if vertical else m.rotate(90).resize((w, h))
+    return Image.composite(top, base, m)
+
+
+def grad3(w, h, cols):
+    """Degradado diagonal con 2 o 3 colores."""
+    if len(cols) == 2:
+        cols = [cols[0], mezcla(cols[0], cols[1], .5), cols[1]]
+    a = grad(w, h, cols[0], cols[1])
+    b = grad(w, h, cols[1], cols[2])
+    mitad = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mitad).rectangle([0, h // 2, w, h], fill=255)
+    return Image.composite(b, a, mitad)
+
+
+def centrar(d, cx, cy, texto, fill, f, sombra=False):
+    try:
+        x0, y0, x1, y1 = d.textbbox((0, 0), texto, font=f)
+        x, y = cx - (x1 - x0) / 2 - x0, cy - (y1 - y0) / 2 - y0
+    except Exception:
+        x, y = cx - 6, cy - 8
+    if sombra:
+        d.text((x + 2, y + 2), texto, fill=(0, 0, 0), font=f)
+    d.text((x, y), texto, fill=fill, font=f)
+
+
+def texto(d, x, y, t, fill, tam, negrita=True, sombra=False):
+    f = fuente(tam, negrita)
+    if sombra:
+        d.text((x + 2, y + 2), t, fill=(0, 0, 0), font=f)
+    d.text((x, y), t, fill=fill, font=f)
+
+
+def ancho_texto(d, t, tam, negrita=True):
+    try:
+        return d.textlength(t, font=fuente(tam, negrita))
+    except Exception:
+        return len(t) * tam * .6
+
+
+def sombra_caja(im, box, r=14, off=5, blur=8, alpha=110):
+    cap = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    x0, y0, x1, y1 = box
+    ImageDraw.Draw(cap).rounded_rectangle([x0 + off, y0 + off, x1 + off, y1 + off], r, fill=(0, 0, 0, alpha))
+    cap = cap.filter(ImageFilter.GaussianBlur(blur))
+    im.paste(cap, (0, 0), cap)
+
+
+def panel(im, box, r=16, fill=(15, 23, 42, 190), borde=(255, 255, 255, 40)):
+    """Tarjeta semitransparente con sombra suave."""
+    sombra_caja(im, box, r)
+    cap = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(cap).rounded_rectangle(box, r, fill=fill, outline=borde, width=2)
+    im.paste(cap, (0, 0), cap)
+
+
+def mascara_redonda(img, r=14):
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, img.width - 1, img.height - 1], r, fill=255)
+    out = img.convert("RGBA")
+    out.putalpha(m)
+    return out
+
+
+# ---------------------------------------------------------------- zorro y decoración de imágenes de juego
+ZORRO = [("#F97316", [(31, 29), (46, 41), (62, 41), (77, 29), (79, 53), (54, 81), (29, 53)]), ("#7C2D12", [(34, 35), (43, 43), (35, 48)]),
+         ("#7C2D12", [(74, 35), (65, 43), (73, 48)]), ("#FFF7ED", [(29, 53), (45, 57), (54, 81)]), ("#FFF7ED", [(79, 53), (63, 57), (54, 81)]),
+         ("#1E1B2E", [(39, 51), (48, 54), (42, 57)]), ("#1E1B2E", [(69, 51), (60, 54), (66, 57)]), ("#1E1B2E", [(49, 73), (59, 73), (54, 81)])]
+
+
+def zorro(d, x, y, s):
+    k = s / 60.0
+    for col, pts in ZORRO:
+        d.polygon([(x + (px - 25) * k, y + (py - 25) * k) for px, py in pts], fill=col)
+
+
+def decorar(img, titulo="", pie="Foxy Bot · /juegos lista"):
+    """Marco común para todas las imágenes de juego: fondo, cabecera con título y pie."""
+    m, cab, pie_h = 16, 50, 26
+    w, h = img.width + 2 * m, img.height + cab + pie_h + m
+    base = grad3(w, h, ["#1e1b4b", "#312e81", "#0f172a"]).convert("RGBA")
+    d = ImageDraw.Draw(base)
+    for i in range(-h, w, 26):
+        d.line([i, 0, i + h, h], fill=(255, 255, 255, 9), width=2)
+    panel(base, [m - 4, cab + 2, w - m + 4, h - pie_h - 2], 14, fill=(2, 6, 23, 120))
+    base.paste(mascara_redonda(img.convert("RGB"), 10), (m, cab + 8), mascara_redonda(img.convert("RGB"), 10))
+    zorro(d, 14, 6, 38)
+    centrar(d, 62 + ancho_texto(d, titulo, 22) / 2, 25, titulo[:44], "#ffffff", fuente(22), True) if titulo else None
+    d.line([14, cab - 2, w - 14, cab - 2], fill=(249, 115, 22, 160), width=2)
+    centrar(d, w / 2, h - 14, pie, "#94a3b8", fuente(12, False))
+    return base.convert("RGB")
+
+
+# ---------------------------------------------------------------- marcos (anillos) y fondos de perfil
+MARCOS = {
+    "oro": ("grad", ["#fde047", "#f59e0b", "#92400e"]), "plata": ("grad", ["#f8fafc", "#94a3b8", "#334155"]),
+    "bronce": ("grad", ["#fdba74", "#c2410c", "#7c2d12"]), "neon": ("neon", ["#22d3ee", "#e879f9"]),
+    "fuego": ("grad", ["#fef08a", "#f97316", "#b91c1c"]), "hielo": ("grad", ["#e0f2fe", "#38bdf8", "#1e3a8a"]),
+    "arcoiris": ("rainbow", []), "esmeralda": ("grad", ["#bbf7d0", "#10b981", "#064e3b"]),
+    "rubi": ("grad", ["#fecdd3", "#e11d48", "#4c0519"]), "galaxia": ("stars", ["#c4b5fd", "#6d28d9", "#1e1b4b"]),
+}
+
+FONDOS = {
+    "defecto": ("#1e1b4b", "#312e81", "puntos"), "bosque": ("#052e16", "#15803d", "hojas"), "noche": ("#020617", "#1e3a8a", "estrellas"),
+    "atardecer": ("#4a044e", "#ea580c", "sol"), "oceano": ("#082f49", "#0e7490", "olas"), "cyber": ("#0f0326", "#7e22ce", "rejilla"),
+    "sakura": ("#4a044e", "#f472b6", "petalos"), "lava": ("#1c0a00", "#b91c1c", "brasas"), "galaxia": ("#0b0224", "#4c1d95", "estrellas"),
+}
+
+
+def anillo(im, cx, cy, r, ancho, estilo):
+    """Dibuja un marco circular alrededor de (cx, cy). estilo: clave de MARCOS o lista de 2 colores."""
+    tipo, cols = MARCOS.get(estilo, ("grad", ["#fde047", "#f59e0b", "#92400e"])) if isinstance(estilo, str) else ("grad", list(estilo))
+    caja = [cx - r, cy - r, cx + r, cy + r]
+    d = ImageDraw.Draw(im)
+    if tipo == "rainbow":
+        for a in range(0, 360, 2):
+            col = tuple(int(x * 255) for x in colorsys.hsv_to_rgb(a / 360, .85, 1))
+            d.arc(caja, a, a + 3, fill=col, width=ancho)
+        return
+    if tipo == "neon":
+        for col in cols:
+            cap = Image.new("RGBA", im.size, (0, 0, 0, 0))
+            ImageDraw.Draw(cap).ellipse([caja[0] - 4, caja[1] - 4, caja[2] + 4, caja[3] + 4], outline=_rgb(col) + (255,), width=ancho)
+            glow = cap.filter(ImageFilter.GaussianBlur(7))
+            im.paste(glow, (0, 0), glow)
+        d.ellipse(caja, outline=_rgb(cols[0]), width=max(3, ancho // 2))
+        d.ellipse([caja[0] + 5, caja[1] + 5, caja[2] - 5, caja[3] - 5], outline=_rgb(cols[1]), width=max(2, ancho // 3))
+        return
+    g = grad3(2 * r + 2, 2 * r + 2, cols)
+    m = Image.new("L", g.size, 0)
+    md = ImageDraw.Draw(m)
+    md.ellipse([0, 0, 2 * r, 2 * r], fill=255)
+    md.ellipse([ancho, ancho, 2 * r - ancho, 2 * r - ancho], fill=0)
+    im.paste(g, (cx - r, cy - r), m)
+    d.ellipse([caja[0] + 1, caja[1] + 1, caja[2] - 1, caja[3] - 1], outline=(255, 255, 255), width=1)
+    if tipo == "stars":
+        rnd = random.Random(7)
+        for _ in range(16):
+            a = rnd.random() * 6.283
+            x, y = cx + math.cos(a) * (r + 6), cy + math.sin(a) * (r + 6)
+            d.polygon([(x, y - 4), (x + 1.4, y - 1.4), (x + 4, y), (x + 1.4, y + 1.4), (x, y + 4), (x - 1.4, y + 1.4), (x - 4, y), (x - 1.4, y - 1.4)], fill="#fef9c3")
+
+
+def fondo(w, h, clave):
+    """Fondo de perfil por clave o por (color1, color2)."""
+    c1, c2, patron = FONDOS.get(clave, FONDOS["defecto"]) if isinstance(clave, str) else (clave[0], clave[1], "puntos")
+    im = grad3(w, h, [c1, mezcla(c1, c2, .55), c2]).convert("RGBA")
+    cap = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(cap)
+    rnd = random.Random(hash(str(clave)) & 0xffff)
+    if patron == "estrellas":
+        for _ in range(90):
+            x, y, s = rnd.randrange(w), rnd.randrange(h), rnd.choice((1, 1, 2, 3))
+            d.ellipse([x, y, x + s, y + s], fill=(255, 255, 255, rnd.randrange(80, 230)))
+    elif patron == "puntos":
+        for x in range(0, w, 30):
+            for y in range(0, h, 30):
+                d.ellipse([x, y, x + 3, y + 3], fill=(255, 255, 255, 28))
+    elif patron == "hojas":
+        for _ in range(40):
+            x, y = rnd.randrange(w), rnd.randrange(h)
+            d.ellipse([x, y, x + rnd.randrange(14, 40), y + rnd.randrange(6, 16)], fill=(134, 239, 172, 30))
+    elif patron == "olas":
+        for k in range(0, h, 26):
+            d.line([(x, k + math.sin(x / 34 + k) * 6) for x in range(0, w, 8)], fill=(125, 211, 252, 40), width=2)
+    elif patron == "rejilla":
+        for x in range(0, w, 36):
+            d.line([x, h // 2, (x - w // 2) * 2 + w // 2, h], fill=(217, 70, 239, 60), width=1)
+        for k in range(8):
+            y = h // 2 + int((k / 8) ** 2 * h / 2)
+            d.line([0, y, w, y], fill=(217, 70, 239, 60), width=1)
+    elif patron == "sol":
+        d.ellipse([w - 220, h - 180, w - 20, h + 20], fill=(254, 215, 170, 70))
+        for k in range(0, h, 22):
+            d.line([0, k, w, k], fill=(255, 255, 255, 10), width=1)
+    elif patron == "petalos":
+        for _ in range(45):
+            x, y = rnd.randrange(w), rnd.randrange(h)
+            d.ellipse([x, y, x + 12, y + 7], fill=(251, 207, 232, 90))
+    elif patron == "brasas":
+        for _ in range(70):
+            x, y, s = rnd.randrange(w), rnd.randrange(h), rnd.choice((2, 3, 4))
+            d.ellipse([x, y, x + s, y + s], fill=(251, 146, 60, rnd.randrange(80, 220)))
+    im.alpha_composite(cap)
+    return im
+
+
+# ---------------------------------------------------------------- cartas de póker
+_X0, _X1, _Y0, _Y1 = .36, .64, .3, .7
+PIPS = {2: [(.5, _Y0), (.5, _Y1)], 3: [(.5, _Y0), (.5, .5), (.5, _Y1)], 4: [(_X0, _Y0), (_X1, _Y0), (_X0, _Y1), (_X1, _Y1)],
+        5: [(_X0, _Y0), (_X1, _Y0), (.5, .5), (_X0, _Y1), (_X1, _Y1)], 6: [(_X0, _Y0), (_X1, _Y0), (_X0, .5), (_X1, .5), (_X0, _Y1), (_X1, _Y1)],
+        7: [(_X0, _Y0), (_X1, _Y0), (.5, .4), (_X0, .5), (_X1, .5), (_X0, _Y1), (_X1, _Y1)],
+        8: [(_X0, _Y0), (_X1, _Y0), (.5, .4), (_X0, .5), (_X1, .5), (.5, .6), (_X0, _Y1), (_X1, _Y1)],
+        9: [(_X0, _Y0), (_X1, _Y0), (_X0, .43), (_X1, .43), (.5, .5), (_X0, .57), (_X1, .57), (_X0, _Y1), (_X1, _Y1)],
+        10: [(_X0, _Y0), (_X1, _Y0), (.5, .36), (_X0, .43), (_X1, .43), (_X0, .57), (_X1, .57), (.5, .64), (_X0, _Y1), (_X1, _Y1)]}
+RANGOS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+
+
+def palo(d, s, cx, cy, r, col):
+    if s == 2:
+        d.polygon([(cx, cy - r), (cx + r * .8, cy), (cx, cy + r), (cx - r * .8, cy)], fill=col)
+    elif s == 1:
+        d.ellipse([cx - r, cy - r * .9, cx, cy + r * .1], fill=col)
+        d.ellipse([cx, cy - r * .9, cx + r, cy + r * .1], fill=col)
+        d.polygon([(cx - r, cy - r * .2), (cx + r, cy - r * .2), (cx, cy + r)], fill=col)
+    elif s == 0:
+        d.polygon([(cx, cy - r), (cx + r, cy + r * .2), (cx - r, cy + r * .2)], fill=col)
+        d.ellipse([cx - r, cy - r * .2, cx, cy + r * .6], fill=col)
+        d.ellipse([cx, cy - r * .2, cx + r, cy + r * .6], fill=col)
+        d.polygon([(cx, cy), (cx + r * .4, cy + r), (cx - r * .4, cy + r)], fill=col)
+    else:
+        for dx, dy in ((0, -.55), (-.55, .2), (.55, .2)):
+            d.ellipse([cx + dx * r - r * .45, cy + dy * r - r * .45, cx + dx * r + r * .45, cy + dy * r + r * .45], fill=col)
+        d.polygon([(cx, cy), (cx + r * .35, cy + r), (cx - r * .35, cy + r)], fill=col)
+
+
+def carta(im, x, y, c, w=60, h=84, boca=True):
+    """Carta de póker con sombra, índices en las esquinas y figuras. c=(rango 1-13, palo 0-3)."""
+    d = ImageDraw.Draw(im)
+    if c is None:
+        d.rounded_rectangle([x, y, x + w, y + h], 8, outline="#64748b", width=2)
+        return
+    d.rounded_rectangle([x + 3, y + 3, x + w + 3, y + h + 3], 8, fill=(0, 0, 0))
+    if not boca:
+        d.rounded_rectangle([x, y, x + w, y + h], 8, fill="#1d4ed8", outline="#eff6ff", width=3)
+        d.rounded_rectangle([x + 6, y + 6, x + w - 6, y + h - 6], 5, outline="#93c5fd", width=2)
+        for k in range(1, 6):
+            d.line([x + 6, y + 6 + k * (h - 12) // 6, x + w - 6, y + 6 + k * (h - 12) // 6], fill="#2563eb", width=1)
+        zorro(d, x + w / 2 - w * .26, y + h / 2 - w * .26, w * .52)
+        return
+    r, s = c
+    col = "#c81e1e" if s in (1, 2) else "#111827"
+    d.rounded_rectangle([x, y, x + w, y + h], 8, fill="#fffbeb", outline="#1f2937", width=2)
+    fz = max(12, int(w * .24))
+    d.text((x + 5, y + 2), RANGOS[r - 1], fill=col, font=fuente(fz))
+    palo(d, s, x + 5 + fz * .35, y + fz + 11, w * .075, col)
+    cap = Image.new("RGBA", (int(w), int(h)), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(cap)
+    cd.text((5, 2), RANGOS[r - 1], fill=col, font=fuente(fz))
+    palo(cd, s, 5 + fz * .35, fz + 11, w * .075, col)
+    cap = cap.rotate(180)
+    im.paste(cap, (int(x), int(y)), cap)
+    if r == 1:
+        palo(d, s, x + w / 2, y + h / 2, w * .3, col)
+    elif r > 10:
+        d.rounded_rectangle([x + w * .22, y + h * .2, x + w * .78, y + h * .8], 6, fill=mezcla("#fde68a", col, .15), outline=col, width=2)
+        centrar(d, x + w / 2, y + h / 2 - 2, RANGOS[r - 1], col, fuente(int(w * .5)))
+        palo(d, s, x + w * .5, y + h * .72, w * .08, col)
+    else:
+        for px, py in PIPS[r]:
+            palo(d, s, x + px * w, y + py * h, w * .1, col)
+
+
+def carta_peque(im, x, y, c, w=60, h=84, boca=True):
+    carta(im, x, y, c, w, h, boca)
+
+
+# ---------------------------------------------------------------- insignias
+def _estrella(d, cx, cy, r, col):
+    pts = [(cx + (r if k % 2 == 0 else r * .45) * math.sin(k * math.pi / 5), cy - (r if k % 2 == 0 else r * .45) * math.cos(k * math.pi / 5)) for k in range(10)]
+    d.polygon(pts, fill=col)
+
+
+def _simbolo(d, tipo, cx, cy, r, col):
+    if tipo == "estrella":
+        _estrella(d, cx, cy, r, col)
+    elif tipo == "corona":
+        d.polygon([(cx - r, cy + r * .6), (cx - r, cy - r * .4), (cx - r * .5, cy + r * .1), (cx, cy - r * .8), (cx + r * .5, cy + r * .1), (cx + r, cy - r * .4), (cx + r, cy + r * .6)], fill=col)
+    elif tipo == "moneda":
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=3)
+        centrar(d, cx, cy, "$", col, fuente(int(r * 1.3)))
+    elif tipo == "llama":
+        d.polygon([(cx, cy - r), (cx + r * .7, cy + r * .1), (cx + r * .4, cy + r), (cx - r * .4, cy + r), (cx - r * .7, cy + r * .1), (cx - r * .2, cy - r * .2)], fill=col)
+    elif tipo == "dado":
+        d.rounded_rectangle([cx - r * .8, cy - r * .8, cx + r * .8, cy + r * .8], 4, outline=col, width=3)
+        for px, py in ((-.35, -.35), (.35, .35), (0, 0), (-.35, .35), (.35, -.35)):
+            d.ellipse([cx + px * r * 1.2 - 2, cy + py * r * 1.2 - 2, cx + px * r * 1.2 + 2, cy + py * r * 1.2 + 2], fill=col)
+    elif tipo == "copa":
+        d.polygon([(cx - r * .8, cy - r * .8), (cx + r * .8, cy - r * .8), (cx + r * .5, cy + r * .1), (cx - r * .5, cy + r * .1)], fill=col)
+        d.rectangle([cx - r * .12, cy + r * .1, cx + r * .12, cy + r * .6], fill=col)
+        d.rectangle([cx - r * .5, cy + r * .6, cx + r * .5, cy + r * .85], fill=col)
+    elif tipo == "rayo":
+        d.polygon([(cx + r * .2, cy - r), (cx - r * .6, cy + r * .1), (cx - r * .05, cy + r * .1), (cx - r * .25, cy + r), (cx + r * .6, cy - r * .15), (cx + r * .05, cy - r * .15)], fill=col)
+    else:
+        d.polygon([(cx, cy - r), (cx + r * .9, cy - r * .1), (cx, cy + r), (cx - r * .9, cy - r * .1)], fill=col)
+
+
+INSIGNIAS = [  # nombre, condición, color, símbolo
+    ("Primera victoria", lambda u, p: u["ganadas"] >= 1, "#fbbf24", "estrella"),
+    ("Veterano · 50 victorias", lambda u, p: u["ganadas"] >= 50, "#60a5fa", "copa"),
+    ("Leyenda · 250 victorias", lambda u, p: u["ganadas"] >= 250, "#f472b6", "corona"),
+    ("Millonario", lambda u, p: u["m"] >= 100000, "#34d399", "moneda"),
+    ("Nivel 10", lambda u, p: p["nivel"] >= 10, "#a78bfa", "rayo"),
+    ("Racha de 7 días", lambda u, p: u["racha"] >= 7, "#fb923c", "llama"),
+    ("Apostador · 50 apuestas", lambda u, p: u["casino"] >= 50, "#f87171", "dado"),
+    ("Multijuego · 8 juegos", lambda u, p: len(u.get("juegos", {})) >= 8, "#2dd4bf", "diamante"),
+]
+
+
+def insignia(im, cx, cy, r, color, tipo, activa=True):
+    d = ImageDraw.Draw(im)
+    if activa:
+        cap = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ImageDraw.Draw(cap).ellipse([cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3], fill=_rgb(color) + (150,))
+        glow = cap.filter(ImageFilter.GaussianBlur(6))
+        im.paste(glow, (0, 0), glow)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#1e293b" if activa else "#0f172a", outline=color if activa else "#334155", width=3)
+    _simbolo(d, tipo, cx, cy, r * .5, color if activa else "#334155")
+
+
+# ---------------------------------------------------------------- perfil
+def perfil(nombre, u, p, avatar=None, rol=("Miembro", "#94a3b8"), moneda="Foxcoins", estado=None):
+    """Tarjeta de perfil 900x560. p: dict con nivel, frac, xp_txt, pos, wr, desde, marco, fondo, titulo, top_juegos."""
+    W, H = 900, 560
+    im = fondo(W, H, p["fondo"])
+    d = ImageDraw.Draw(im)
+    panel(im, [24, 24, 300, H - 24], 20)
+    panel(im, [320, 24, W - 24, 150], 20)
+    panel(im, [320, 166, W - 24, 330], 20)
+    panel(im, [320, 346, W - 24, H - 24], 20)
+    d = ImageDraw.Draw(im)
+    # avatar con marco
+    cx, cy, r = 162, 150, 88
+    if avatar is not None:
+        av = avatar.convert("RGBA").resize((2 * r, 2 * r))
+        m = Image.new("L", av.size, 0)
+        ImageDraw.Draw(m).ellipse([0, 0, 2 * r - 1, 2 * r - 1], fill=255)
+        im.paste(av, (cx - r, cy - r), m)
+    else:
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#f97316")
+        centrar(d, cx, cy, (nombre[:1] or "?").upper(), "white", fuente(90))
+    anillo(im, cx, cy, r + 10, 12, p["marco"] or "defecto_marco") if p["marco"] else d.ellipse([cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4], outline="#64748b", width=4)
+    d = ImageDraw.Draw(im)
+    # insignia de nivel
+    d.ellipse([cx + 48, cy + 56, cx + 108, cy + 116], fill="#1e1b4b", outline="#fbbf24", width=4)
+    centrar(d, cx + 78, cy + 80, str(p["nivel"]), "#fde68a", fuente(28))
+    centrar(d, cx + 78, cy + 103, "NIVEL", "#fbbf24", fuente(9))
+    # nombre, rol y título
+    centrar(d, 162, 278, nombre[:16], "#ffffff", fuente(30), True)
+    rc = rol[1]
+    tw = ancho_texto(d, rol[0][:18], 16) + 34
+    d.rounded_rectangle([162 - tw / 2, 305, 162 + tw / 2, 335], 15, fill=_rgb(rc) + (50,) if False else mezcla(rc, "#0f172a", .65), outline=rc, width=2)
+    d.ellipse([162 - tw / 2 + 9, 314, 162 - tw / 2 + 21, 326], fill=rc)
+    d.text((162 - tw / 2 + 28, 311), rol[0][:18], fill="#f8fafc", font=fuente(16))
+    titulo = p["titulo"] or "Sin título"
+    tw = ancho_texto(d, titulo, 15) + 28
+    d.rounded_rectangle([162 - tw / 2, 346, 162 + tw / 2, 374], 14, fill="#422006", outline="#fbbf24", width=2)
+    centrar(d, 162, 360, titulo[:22], "#fde68a", fuente(15))
+    if estado:
+        d.ellipse([50, 44, 62, 56], fill=estado[1])
+        d.text((70, 37), estado[0], fill="#e2e8f0", font=fuente(14, False))
+    # saldo
+    d.text((50, 400), "SALDO", fill="#94a3b8", font=fuente(13))
+    d.text((50, 420), f"{u['m']:,}".replace(",", "."), fill="#fdba74", font=fuente(38))
+    d.text((50, 468), moneda, fill="#fb923c", font=fuente(16))
+    d.text((50, 500), f"Miembro desde {p['desde']}", fill="#94a3b8", font=fuente(13, False))
+    # cabecera derecha: ranking y barra de XP
+    d.text((344, 40), f"#{p['pos']}", fill="#fbbf24", font=fuente(46))
+    d.text((344, 98), "en el ranking del servidor", fill="#cbd5e1", font=fuente(14, False))
+    d.text((580, 44), f"XP  {p['xp_txt']}", fill="#e0e7ff", font=fuente(17))
+    d.rounded_rectangle([580, 78, W - 50, 104], 13, fill="#1e293b", outline="#475569", width=2)
+    ancho = max(14, int((W - 50 - 580) * min(1, p["frac"])))
+    d.rounded_rectangle([580, 78, 580 + ancho, 104], 13, fill="#818cf8")
+    d.rounded_rectangle([580, 78, 580 + ancho, 90], 8, fill="#a5b4fc")
+    d.text((580, 114), f"Siguiente nivel: {p['nivel'] + 1}", fill="#94a3b8", font=fuente(13, False))
+    # estadísticas
+    stats = [("Victorias", str(u["ganadas"]), "#4ade80"), ("Partidas", str(u["jugadas"]), "#60a5fa"), ("% victorias", f"{p['wr']}%", "#fbbf24"),
+             ("Racha diaria", str(u["racha"]), "#fb923c"), ("Apuestas", str(u["casino"]), "#f87171"), ("Objetos", str(p["objetos"]), "#c084fc")]
+    for i, (n, v, c) in enumerate(stats):
+        x, y = 342 + (i % 3) * 180, 182 + (i // 3) * 76
+        d.rounded_rectangle([x, y, x + 166, y + 64], 12, fill="#0f172a", outline=mezcla(c, "#0f172a", .5), width=2)
+        d.text((x + 14, y + 8), n.upper(), fill="#94a3b8", font=fuente(11))
+        d.text((x + 14, y + 26), v, fill=c, font=fuente(26))
+    # juegos favoritos
+    d.text((344, 358), "JUEGOS FAVORITOS", fill="#94a3b8", font=fuente(12))
+    top = p["top_juegos"][:3]
+    mx = max([v for _, v in top] + [1])
+    for i, (n, v) in enumerate(top):
+        y = 380 + i * 26
+        d.text((344, y), n[:14], fill="#e2e8f0", font=fuente(14))
+        d.rounded_rectangle([470, y + 3, 640, y + 17], 7, fill="#1e293b")
+        d.rounded_rectangle([470, y + 3, 470 + max(10, int(170 * v / mx)), y + 17], 7, fill=("#fbbf24", "#94a3b8", "#fb923c")[i])
+        d.text((648, y), str(v), fill="#cbd5e1", font=fuente(13))
+    if not top:
+        d.text((344, 390), "Aún no hay victorias. ¡A jugar!", fill="#64748b", font=fuente(14, False))
+    # insignias
+    d.text((700, 358), "INSIGNIAS", fill="#94a3b8", font=fuente(12))
+    for i, (nombre_i, cond, col, simb) in enumerate(INSIGNIAS):
+        insignia(im, 714 + (i % 4) * 44, 398 + (i // 4) * 48, 18, col, simb, cond(u, p))
+    d = ImageDraw.Draw(im)
+    d.text((344, H - 62), "Foxy Bot", fill="#fb923c", font=fuente(16))
+    d.text((344, H - 42), "/perfil · /tienda · /equipar", fill="#64748b", font=fuente(12, False))
+    zorro(d, W - 90, H - 78, 50)
+    return im.convert("RGB")
+
+
+# ---------------------------------------------------------------- tienda
+def tienda(cat, items, moneda="🦊", gid_nombre="Foxcoins"):
+    """Escaparate: cuadrícula con la vista previa de cada objeto de la categoría."""
+    n = max(1, len(items))
+    cols = 3
+    filas = (n + cols - 1) // cols
+    W, H = 20 + cols * 250, 70 + filas * 190
+    im = grad3(W, H, ["#1e1b4b", "#312e81", "#0f172a"]).convert("RGBA")
+    d = ImageDraw.Draw(im)
+    d.text((24, 16), {"consumibles": "🧪 Consumibles", "titulos": "Títulos", "marcos": "Marcos de perfil", "fondos": "Fondos de perfil", "servidor": "Del servidor"}.get(cat, cat).replace("🧪 ", ""), fill="#ffffff", font=fuente(30))
+    for i, (k, it) in enumerate(items):
+        x, y = 14 + (i % cols) * 250, 64 + (i // cols) * 190
+        panel(im, [x, y, x + 236, y + 176], 16, fill=(15, 23, 42, 220))
+        d = ImageDraw.Draw(im)
+        cx, cy = x + 118, y + 62
+        t = it.get("tipo") or ("titulo" if "titulo" in it else "marco" if it.get("marco") else "fondo" if it.get("fondo") else "obj")
+        if t == "marco":
+            r = 30
+            d.ellipse([cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6], fill="#334155")
+            anillo(im, cx, cy, r, 9, it.get("marco") if isinstance(it.get("marco"), str) else [it.get("c1", "#fbbf24"), it.get("c2", "#b45309")])
+        elif t == "fondo":
+            f = fondo(120, 70, it.get("fondo") if isinstance(it.get("fondo"), str) else (it.get("c1", "#1e1b4b"), it.get("c2", "#7e22ce")))
+            im.paste(mascara_redonda(f.convert("RGB"), 10), (cx - 60, cy - 35), mascara_redonda(f.convert("RGB"), 10))
+        elif t == "titulo":
+            txt = it.get("titulo") or it.get("txt") or it["n"]
+            tw = ancho_texto(d, txt, 16) + 30
+            d.rounded_rectangle([cx - tw / 2, cy - 16, cx + tw / 2, cy + 16], 16, fill="#422006", outline="#fbbf24", width=2)
+            centrar(d, cx, cy, txt[:22], "#fde68a", fuente(16))
+        else:
+            em = it["n"].split(" ")[0]
+            icono = _emoji(em, 64)
+            if icono:
+                im.paste(icono, (cx - 32, cy - 30), icono)
+            else:
+                d.ellipse([cx - 28, cy - 28, cx + 28, cy + 28], fill="#f97316")
+        d = ImageDraw.Draw(im)
+        nombre = it["n"] if t != "obj" else " ".join(it["n"].split(" ")[1:])
+        centrar(d, x + 118, y + 112, nombre[:24], "#f8fafc", fuente(15))
+        centrar(d, x + 118, y + 138, f"{it['p']:,}".replace(",", ".") + f" {gid_nombre}"[:14], "#fdba74", fuente(17))
+        d.text((x + 12, y + 8), str(i + 1), fill="#64748b", font=fuente(13))
+    return im.convert("RGB")
+
+
+_EMO = {}
+
+
+def _emoji(ch, tam):
+    k = (ch, tam)
+    if k not in _EMO:
+        try:
+            f = ImageFont.truetype("/system/fonts/NotoColorEmoji.ttf", 109)
+            im = Image.new("RGBA", (136, 128), (0, 0, 0, 0))
+            ImageDraw.Draw(im).text((0, 0), ch, font=f, embedded_color=True)
+            _EMO[k] = im.resize((tam, int(tam * 128 / 136)), Image.LANCZOS)
+        except Exception:
+            _EMO[k] = None
+    return _EMO[k]
+
+
+# ---------------------------------------------------------------- ranking
+def ranking(filas, titulo="Ranking de Foxy"):
+    """filas: lista de (nombre, saldo, nivel, marco). Podio con los 3 primeros y lista del 4 al 10."""
+    W, H = 860, 600
+    im = fondo(W, H, "noche")
+    d = ImageDraw.Draw(im)
+    centrar(d, W / 2, 40, titulo, "#ffffff", fuente(34), True)
+    pos = [(0, 430, 214, "#fbbf24", 170), (1, 215, 254, "#cbd5e1", 130), (2, 645, 284, "#fb923c", 100)]   # puesto, cx, parte alta, color, alto
+    for idx, cx, top, col, alto in pos:
+        if idx >= len(filas):
+            continue
+        n, m, lv, marco = filas[idx]
+        d.rounded_rectangle([cx - 90, top, cx + 90, top + alto], 12, fill=mezcla(col, "#0f172a", .55), outline=col, width=3)
+        centrar(d, cx, top + 26, f"#{idx + 1}", col, fuente(34))
+        centrar(d, cx, top + 62, f"{m:,}".replace(",", "."), "#fdba74", fuente(19))
+        centrar(d, cx, top + 86, f"Nivel {lv}", "#94a3b8", fuente(14))
+        d.ellipse([cx - 38, top - 90, cx + 38, top - 14], fill="#1e293b")
+        centrar(d, cx, top - 52, (n[:1] or "?").upper(), "white", fuente(38))
+        anillo(im, cx, top - 52, 40, 6, marco or ["#cbd5e1", "#475569"])
+        d = ImageDraw.Draw(im)
+        centrar(d, cx, top - 108, n[:14], "#f8fafc", fuente(19))
+    for i, (n, m, lv, marco) in enumerate(filas[3:10]):
+        y = 400 + (i // 2) * 46
+        x = 40 + (i % 2) * 415
+        d.rounded_rectangle([x, y, x + 400, y + 38], 10, fill="#0f172a", outline="#334155", width=2)
+        d.text((x + 12, y + 8), f"#{i + 4}", fill="#94a3b8", font=fuente(17))
+        d.text((x + 60, y + 8), n[:14], fill="#e2e8f0", font=fuente(17))
+        d.text((x + 250, y + 8), f"{m:,}".replace(",", "."), fill="#fdba74", font=fuente(17))
+    return im.convert("RGB")
+
+
+# ---------------------------------------------------------------- casino: tragaperras y ruleta
+def _simbolo_slot(im, s, cx, cy):
+    d = ImageDraw.Draw(im)
+    if s == "🍒":
+        for dx in (-17, 17):
+            d.line([cx + dx, cy - 2, cx + 2, cy - 36], fill="#15803d", width=4)
+            d.ellipse([cx + dx - 18, cy - 2, cx + dx + 18, cy + 34], fill="#dc2626", outline="#7f1d1d", width=2)
+            d.ellipse([cx + dx - 9, cy + 4, cx + dx - 2, cy + 12], fill="#fecaca")
+        d.ellipse([cx - 4, cy - 44, cx + 22, cy - 30], fill="#22c55e")
+    elif s == "🍋":
+        d.ellipse([cx - 40, cy - 26, cx + 40, cy + 26], fill="#fde047", outline="#ca8a04", width=3)
+        d.polygon([(cx - 40, cy), (cx - 50, cy - 6), (cx - 50, cy + 6)], fill="#fde047")
+        d.polygon([(cx + 40, cy), (cx + 50, cy - 6), (cx + 50, cy + 6)], fill="#fde047")
+        d.arc([cx - 28, cy - 16, cx + 10, cy + 12], 200, 330, fill="#fef9c3", width=4)
+    elif s == "🔔":
+        d.polygon([(cx - 34, cy + 28), (cx - 22, cy - 22), (cx, cy - 40), (cx + 22, cy - 22), (cx + 34, cy + 28)], fill="#f59e0b", outline="#92400e")
+        d.rectangle([cx - 38, cy + 26, cx + 38, cy + 34], fill="#d97706")
+        d.ellipse([cx - 9, cy + 32, cx + 9, cy + 48], fill="#b45309")
+        d.polygon([(cx - 14, cy - 18), (cx - 8, cy - 18), (cx - 16, cy + 18), (cx - 22, cy + 18)], fill="#fde68a")
+    elif s == "⭐":
+        _estrella(d, cx, cy, 42, "#eab308")
+        _estrella(d, cx, cy, 30, "#fde047")
+    elif s == "💎":
+        d.polygon([(cx - 36, cy - 12), (cx - 18, cy - 38), (cx + 18, cy - 38), (cx + 36, cy - 12), (cx, cy + 40)], fill="#22d3ee", outline="#0e7490")
+        d.polygon([(cx - 36, cy - 12), (cx + 36, cy - 12), (cx, cy + 40)], fill="#06b6d4")
+        d.polygon([(cx - 18, cy - 38), (cx - 8, cy - 12), (cx, cy - 38)], fill="#a5f3fc")
+    else:
+        f = fuente(86)
+        for ox, oy in ((-3, 3), (3, 3), (0, 5)):
+            d.text((cx + ox, cy + oy), "7", fill="#450a0a", font=f, anchor="mm")
+        d.text((cx, cy), "7", fill="#ef4444", font=f, anchor="mm")
+        d.text((cx - 2, cy - 2), "7", fill="#fca5a5", font=f, anchor="mm")
+
+
+def tragaperras(simbolos, gano):
+    W, H = 460, 240
+    im = grad(W, H, "#7f1d1d", "#450a0a").convert("RGBA")
+    d = ImageDraw.Draw(im)
+    for i in range(14):
+        x = 20 + i * 31
+        for y in (10, H - 18):
+            d.ellipse([x, y, x + 10, y + 10], fill="#fde047" if (i + (y > 50)) % 2 else "#f97316")
+    d.rounded_rectangle([6, 6, W - 6, H - 6], 20, outline="#facc15", width=5)
+    for i, s in enumerate(simbolos):
+        x = 28 + i * 140
+        ventana = grad(124, 170, "#fffbeb", "#e2e8f0").convert("RGBA")
+        im.paste(mascara_redonda(ventana.convert("RGB"), 14), (x, 36), mascara_redonda(ventana.convert("RGB"), 14))
+        d = ImageDraw.Draw(im)
+        d.rounded_rectangle([x, 36, x + 124, 206], 14, outline="#78350f", width=4)
+        d.rectangle([x + 4, 36, x + 120, 52], fill=(0, 0, 0, 40))
+        d.rectangle([x + 4, 190, x + 120, 206], fill=(0, 0, 0, 40))
+        _simbolo_slot(im, s, x + 62, 121)
+    d = ImageDraw.Draw(im)
+    d.line([20, 121, W - 20, 121], fill="#ef4444" if not gano else "#4ade80", width=3)
+    if gano:
+        d.rounded_rectangle([6, 6, W - 6, H - 6], 20, outline="#4ade80", width=7)
+    return im.convert("RGB")
+
+
+RUEDA = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
+ROJOS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+
+
+def ruleta(n):
+    S = 400
+    im = grad(S, S, "#064e3b", "#022c22").convert("RGBA")
+    d = ImageDraw.Draw(im)
+    c = S // 2
+    d.ellipse([10, 10, S - 10, S - 10], fill="#78350f", outline="#fbbf24", width=5)
+    k = 360 / 37
+    for i, num in enumerate(RUEDA):
+        a0 = -90 + i * k - k / 2
+        col = "#16a34a" if num == 0 else ("#dc2626" if num in ROJOS else "#111827")
+        d.pieslice([30, 30, S - 30, S - 30], a0, a0 + k, fill=col, outline="#fde68a", width=1)
+    d.ellipse([108, 108, S - 108, S - 108], fill="#451a03", outline="#fbbf24", width=4)
+    for i, num in enumerate(RUEDA):
+        a = math.radians(-90 + i * k)
+        tx, ty = c + math.cos(a) * 138, c + math.sin(a) * 138
+        centrar(d, tx, ty, str(num), "white", fuente(14))
+    d.ellipse([c - 36, c - 36, c + 36, c + 36], fill="#b45309", outline="#fde68a", width=3)
+    d.line([c - 24, c, c + 24, c], fill="#fde68a", width=3)
+    d.line([c, c - 24, c, c + 24], fill="#fde68a", width=3)
+    i = RUEDA.index(n)
+    a = math.radians(-90 + i * k)
+    bx, by = c + math.cos(a) * 163, c + math.sin(a) * 163
+    d.ellipse([bx - 11, by - 11, bx + 11, by + 11], fill="#f8fafc", outline="#475569", width=2)
+    d.ellipse([bx - 5, by - 7, bx - 1, by - 2], fill="#ffffff")
+    d.polygon([(c + math.cos(a) * 198, c + math.sin(a) * 198)] + [(c + math.cos(a + o) * 178, c + math.sin(a + o) * 178) for o in (-.07, .07)], fill="#fbbf24")
+    return im.convert("RGB")
+
+
+def crash(historial, punto, explotado, mult):
+    """Gráfica del multiplicador: curva creciente y cohete o explosión."""
+    W, H = 460, 240
+    im = grad(W, H, "#0f172a", "#1e1b4b").convert("RGBA")
+    d = ImageDraw.Draw(im)
+    for k in range(1, 5):
+        d.line([30, H - 30 - k * 44, W - 14, H - 30 - k * 44], fill=(255, 255, 255, 25), width=1)
+    mx = max(2.0, mult * 1.15)
+    pts = []
+    for i, m in enumerate(historial + [mult]):
+        x = 30 + (W - 50) * i / max(1, len(historial))
+        y = H - 30 - (H - 60) * (m - 1) / (mx - 1)
+        pts.append((x, y))
+    if len(pts) > 1:
+        d.line(pts, fill="#ef4444" if explotado else "#4ade80", width=5)
+    x, y = pts[-1]
+    if explotado:
+        for r_, col in ((26, "#fde047"), (17, "#f97316"), (8, "#ef4444")):
+            _estrella(d, x, y, r_, col)
+    else:
+        d.polygon([(x + 16, y - 8), (x - 6, y - 14), (x - 6, y + 2)], fill="#f8fafc")
+        d.polygon([(x - 6, y - 14), (x - 18, y - 4), (x - 6, y - 4)], fill="#f97316")
+    centrar(d, W / 2, 38, f"x{mult:.2f}", "#fca5a5" if explotado else "#bbf7d0", fuente(44), True)
+    return im.convert("RGB")
+''',
     'economia': r'''"""Foxy Bot — economía: monedas, tienda, casino, perfil y configuración por servidor."""
 import asyncio
 import copy
@@ -889,6 +1542,8 @@ from typing import Optional
 
 import discord
 from discord import app_commands
+
+import arte
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -910,7 +1565,7 @@ CFG_DEF = {
     "min_apuesta": 10, "max_apuesta": 5000, "cooldown": 2, "casino_activo": True, "tienda_activa": True,
     "pareja": 1.3, "color": "f97316",
     "canales_juego": {}, "juegos_off": [], "recompensas_juego": {}, "precios": {}, "items_off": [],
-    "custom": {}, "evento_mult": 1.0, "evento_hasta": 0, "bloqueados": [],
+    "custom": {}, "evento_mult": 1.0, "evento_hasta": 0, "bloqueados": [], "logros": [],
 }
 
 JUEGOS = ["ajedrez", "domino", "ahorcado", "wordle", "uno", "quien", "solitario", "tresenraya", "conecta4",
@@ -1004,7 +1659,7 @@ def usr(gid, uid):
     u = srv(gid)["u"].setdefault(str(uid), {})
     nuevo = "m" not in u
     for k, v in {"m": cfg(gid)["saldo_inicial"], "xp": 0, "ult": 0, "racha": 0, "inv": {}, "tit": None, "marco": False, "boost": 0,
-                 "jugadas": 0, "ganadas": 0, "casino": 0, "wd": ""}.items():
+                 "jugadas": 0, "ganadas": 0, "casino": 0, "wd": "", "lg": [], "juegos": {}}.items():
         u.setdefault(k, v if not isinstance(v, dict) else {})
     return u
 
@@ -1045,6 +1700,37 @@ async def canal_ok(inter, tipo, juego=None):
     return True
 
 
+DESC_LOGRO = {"victorias": "victorias totales", "partidas": "partidas jugadas", "nivel": "nivel", "saldo": "saldo",
+              "racha": "racha diaria", "apuestas": "apuestas en el casino", "juego": "victorias"}
+
+
+def describir_logro(l):
+    txt = f"{DESC_LOGRO.get(l['tipo'], l['tipo'])} ≥ {fmt(l['meta'])}"
+    if l.get("juego"):
+        txt += f" en {l['juego']}"
+    return txt
+
+
+def revisar_logros(gid, uid):
+    """Da los logros que ya se cumplen y devuelve el texto para avisar."""
+    c, u, out = cfg(gid), usr(gid, uid), []
+    for l in c["logros"]:
+        if l["id"] in u["lg"]:
+            continue
+        t = l["tipo"]
+        if t == "nivel":
+            val = nivel_de(u["xp"])
+        elif t == "juego":
+            val = u["juegos"].get(l.get("juego") or "", 0)
+        else:
+            val = u[{"victorias": "ganadas", "partidas": "jugadas", "saldo": "m", "racha": "racha", "apuestas": "casino"}[t]]
+        if val >= l["meta"]:
+            u["lg"].append(l["id"])
+            u["m"] += l["premio"]
+            out.append(f"🏅 Logro **{l['nombre']}** · +{fmt(l['premio'])} {mo(gid)}")
+    return "\n".join(out)
+
+
 def premio_txt(gid, uid, juego, nivel="normal", base=50):
     """Registra una victoria, paga monedas según la dificultad y devuelve el texto para el mensaje final."""
     if not gid or uid < 0:
@@ -1069,11 +1755,15 @@ def premio_txt(gid, uid, juego, nivel="normal", base=50):
         monto = max(0, int(base * mult))
         u["m"] += monto
         texto = f"{mo(gid)} **+{fmt(monto)}** {nm(gid)}{extra}"
+    u["juegos"][juego] = u["juegos"].get(juego, 0) + 1
     despues = nivel_de(u["xp"])
     if despues > antes:
         bono = 100 * despues
         u["m"] += bono
         texto += f"\n🆙 **¡Subiste al nivel {despues}!** (+{fmt(bono)} {mo(gid)})"
+    lg = revisar_logros(gid, uid)
+    if lg:
+        texto = (texto + "\n" + lg).strip()
     guardar()
     return texto
 
@@ -1202,20 +1892,62 @@ def perfil_imagen(nombre, u, moneda=NOMBRE):
     return im
 
 
-@app_commands.command(name="perfil", description="Tu tarjeta de jugador de Foxy Bot")
+ESTADOS = {"online": ("En línea", "#22c55e"), "idle": ("Ausente", "#eab308"),
+           "dnd": ("No molestar", "#ef4444"), "offline": ("Desconectado", "#64748b")}
+
+
+@app_commands.command(name="perfil", description="Tu tarjeta: avatar de Discord, rol, saldo, estado en línea y logros")
 @app_commands.guild_only()
 async def cmd_perfil(inter: discord.Interaction, usuario: Optional[discord.Member] = None):
     m = usuario or inter.user
-    u = usr(inter.guild_id, m.id)
-    e = _emb(f"🦊 Perfil de {m.display_name}")
-    if Image:
-        b = io.BytesIO()
-        perfil_imagen(m.display_name, u, nm(inter.guild_id)).save(b, "PNG")
-        b.seek(0)
-        e.set_image(url="attachment://perfil.png")
-        return await inter.response.send_message(embed=e, file=discord.File(b, filename="perfil.png"))
-    e.description = f"Nivel {nivel_de(u['xp'])} · {fmt(u['m'])} {mo(inter.guild_id)} · {u['ganadas']} victorias"
-    await inter.response.send_message(embed=e)
+    g = inter.guild_id
+    u = usr(g, m.id)
+    nivel = nivel_de(u["xp"])
+    base, sig = 60 * (nivel - 1) ** 2, 60 * nivel ** 2
+    us = srv(g)["u"]
+    orden = sorted(us, key=lambda k: -us[k].get("m", 0))
+    pos = orden.index(str(m.id)) + 1 if str(m.id) in orden else len(orden) + 1
+    await inter.response.defer()
+    if Image is None or arte is None:
+        return await inter.followup.send(f"{mo(g)} **{fmt(u['m'])}** · Nivel {nivel} · {u['ganadas']} victorias")
+    avatar = None
+    try:
+        raw = await m.display_avatar.replace(size=256).read()
+        avatar = Image.open(io.BytesIO(raw)).convert("RGBA")
+    except Exception:
+        avatar = None
+    top = getattr(m, "top_role", None)
+    if top is not None and top.name != "@everyone":
+        rol = (top.name, f"#{(top.colour.value or 0x94A3B8):06x}")
+    else:
+        rol = ("Miembro", "#94a3b8")
+    est = ESTADOS.get(str(getattr(m, "status", "offline")), ESTADOS["offline"])
+    juegos = sorted(u["juegos"].items(), key=lambda kv: -kv[1])
+    desde = m.joined_at.strftime("%d/%m/%Y") if getattr(m, "joined_at", None) else "—"
+    p = {"nivel": nivel, "frac": (u["xp"] - base) / max(1, sig - base), "xp_txt": f"{fmt(u['xp'])} / {fmt(sig)}",
+         "pos": pos, "wr": round(100 * u["ganadas"] / max(1, u["jugadas"])), "desde": desde,
+         "marco": u.get("marco_eq") or ("oro" if u["marco"] else None), "fondo": u.get("fondo_eq") or "defecto",
+         "titulo": u["tit"], "objetos": sum(u["inv"].values()),
+         "top_juegos": [(k.capitalize(), v) for k, v in juegos]}
+    img = arte.perfil(m.display_name, u, p, avatar, rol, nm(g), est)
+    b = io.BytesIO()
+    img.save(b, "PNG")
+    b.seek(0)
+    await inter.followup.send(file=discord.File(b, filename="perfil.png"))
+
+
+@app_commands.command(name="logros", description="Logros del servidor y cuáles tienes")
+@app_commands.guild_only()
+async def cmd_logros(inter: discord.Interaction):
+    g = inter.guild_id
+    lista = cfg(g)["logros"]
+    if not lista:
+        return await inter.response.send_message("Este servidor aún no tiene logros. Un administrador los crea con `/foxy-config logro-crear`.", ephemeral=True)
+    u = usr(g, inter.user.id)
+    filas = [f"{'✅' if l['id'] in u['lg'] else '🔒'} **{l['nombre']}** · {describir_logro(l)} · premio {fmt(l['premio'])} {mo(g)}" for l in lista]
+    hechos = sum(1 for l in lista if l["id"] in u["lg"])
+    await inter.response.send_message(embed=discord.Embed(title="🏅 Logros", description=f"Tienes **{hechos}/{len(lista)}**\n\n" + "\n".join(filas)[:3900],
+                                                          color=color(g)), ephemeral=True)
 
 
 # ------------------------------------------------------------------ tienda e inventario
@@ -1561,7 +2293,7 @@ async def casino_info(inter: discord.Interaction):
 
 
 def grupos():
-    return [cmd_balance, cmd_diario, cmd_perfil, cmd_ranking, cmd_dar, cmd_tienda, cmd_inventario, cmd_usar, casino]
+    return [cmd_balance, cmd_diario, cmd_perfil, cmd_ranking, cmd_dar, cmd_tienda, cmd_inventario, cmd_usar, casino, cmd_logros]
 ''',
     'admin': r'''"""Foxy Bot — administración completa del servidor, publicidad y herramientas del dueño."""
 import io
@@ -2171,8 +2903,232 @@ async def bienvenida(client, guild):
         pass
 
 
+TIPO_LOGRO = [app_commands.Choice(name=n, value=v) for n, v in [
+    ("Victorias totales", "victorias"), ("Partidas jugadas", "partidas"), ("Nivel", "nivel"), ("Saldo actual", "saldo"),
+    ("Racha diaria", "racha"), ("Apuestas en el casino", "apuestas"), ("Victorias en un juego concreto", "juego")]]
+
+
+@grupo.command(name="logro-crear", description="Crea un logro que da monedas al cumplir una meta")
+@app_commands.choices(tipo=TIPO_LOGRO, juego=JUEGO_OPC)
+@app_commands.describe(nombre="Nombre del logro", meta="Cantidad necesaria", premio="Monedas al conseguirlo",
+                       juego="Solo para «Victorias en un juego concreto»")
+async def cfg_logro_crear(inter: discord.Interaction, nombre: str, tipo: app_commands.Choice[str],
+                          meta: app_commands.Range[int, 1, 1000000000], premio: app_commands.Range[int, 0, 100000000],
+                          juego: Optional[app_commands.Choice[str]] = None):
+    if not await admin_ok(inter):
+        return
+    if tipo.value == "juego" and juego is None:
+        return await inter.response.send_message("Elige el juego en el campo «juego».", ephemeral=True)
+    lista = eco.cfg(inter.guild_id)["logros"]
+    if len(lista) >= 30:
+        return await inter.response.send_message("Máximo 30 logros. Borra alguno con `/foxy-config logro-borrar`.", ephemeral=True)
+    lid = f"l{int(time.time() * 1000)}{random.randint(0, 999)}"
+    lista.append({"id": lid, "nombre": nombre[:40], "tipo": tipo.value, "meta": meta, "premio": premio,
+                  "juego": juego.value if juego else None})
+    eco.guardar()
+    await inter.response.send_message(f"✅ Logro **{nombre[:40]}** creado: {tipo.name.lower()} ≥ {_num(meta)}, premio {_num(premio)}.", ephemeral=True)
+    await eco.log_admin(inter, f"creó el logro {nombre[:40]}")
+
+
+async def _auto_logros(inter, actual):
+    return [app_commands.Choice(name=l["nombre"][:100], value=l["id"]) for l in eco.cfg(inter.guild_id)["logros"]
+            if actual.lower() in l["nombre"].lower()][:25]
+
+
+@grupo.command(name="logro-borrar", description="Borra un logro del servidor")
+async def cfg_logro_borrar(inter: discord.Interaction, logro: str):
+    if not await admin_ok(inter):
+        return
+    lista = eco.cfg(inter.guild_id)["logros"]
+    antes = len(lista)
+    lista[:] = [l for l in lista if l["id"] != logro]
+    eco.guardar()
+    if len(lista) < antes:
+        await inter.response.send_message("✅ Logro borrado.", ephemeral=True)
+        await eco.log_admin(inter, "borró un logro")
+    else:
+        await inter.response.send_message("No encontré ese logro.", ephemeral=True)
+
+
+cfg_logro_borrar.autocomplete("logro")(_auto_logros)
+
+
 def grupos():
     return [grupo, cmd_invitar, cmd_soporte, cmd_novedades, cmd_estadisticas, dueno]
+''',
+    'retos': r'''"""Foxy Bot — retos asíncronos: tres en raya por turnos, sin límite de tiempo."""
+import random
+import time
+
+import discord
+from discord import app_commands
+
+import economia as eco
+
+LINEAS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def _ganador(t):
+    for a, b, c in LINEAS:
+        if t[a] and t[a] == t[b] == t[c]:
+            return t[a]
+    return None
+
+
+def _todos(gid):
+    return eco.srv(gid).setdefault("retos", {})
+
+
+def _emb(gid, rid, st, extra=""):
+    j = st["j"]
+    if st["estado"] == "pendiente":
+        desc = f"<@{j[0]}> reta a <@{j[1]}> al **tres en raya**.\n<@{j[1]}>, ¿aceptas?"
+    elif st["estado"] == "fin":
+        desc = f"🏆 Ganó <@{st['ganador']}>" if st["ganador"] else "🤝 Empate"
+    else:
+        desc = f"Turno de <@{j[st['turno']]}> ({'❌' if st['turno'] == 0 else '⭕'})"
+    if extra:
+        desc += "\n\n" + extra
+    e = discord.Embed(title="⭕ Reto · Tres en raya", description=desc, color=eco.color(gid))
+    e.set_footer(text=f"Sin límite de tiempo · reto {rid[-6:]}")
+    return e
+
+
+class BtnCasilla(discord.ui.Button):
+    def __init__(self, gid, rid, i, st):
+        v = st["t"][i] if st else None
+        label = "❌" if v == "X" else "⭕" if v == "O" else str(i + 1)
+        style = discord.ButtonStyle.danger if v == "X" else discord.ButtonStyle.primary if v == "O" else discord.ButtonStyle.secondary
+        activo = bool(st) and st["estado"] == "jugando" and not v
+        super().__init__(label=label, style=style, row=i // 3, custom_id=f"reto:{gid}:{rid}:{i}", disabled=not activo)
+        self.gid, self.rid, self.i = gid, rid, i
+
+    async def callback(self, inter):
+        await jugar(inter, self.gid, self.rid, self.i)
+
+
+class VistaTablero(discord.ui.View):
+    def __init__(self, gid, rid, st=None):
+        super().__init__(timeout=None)
+        st = st or _todos(gid).get(rid)
+        for i in range(9):
+            self.add_item(BtnCasilla(gid, rid, i, st))
+
+
+class BtnReq(discord.ui.Button):
+    def __init__(self, gid, rid, accion):
+        super().__init__(label="✅ Aceptar" if accion == "acc" else "❌ Rechazar",
+                         style=discord.ButtonStyle.success if accion == "acc" else discord.ButtonStyle.danger,
+                         custom_id=f"reto:{accion}:{gid}:{rid}")
+        self.gid, self.rid, self.accion = gid, rid, accion
+
+    async def callback(self, inter):
+        await responder_req(inter, self.gid, self.rid, self.accion)
+
+
+class VistaReq(discord.ui.View):
+    def __init__(self, gid, rid):
+        super().__init__(timeout=None)
+        self.add_item(BtnReq(gid, rid, "acc"))
+        self.add_item(BtnReq(gid, rid, "no"))
+
+
+async def responder_req(inter, gid, rid, accion):
+    st = _todos(gid).get(rid)
+    if not st or st["estado"] != "pendiente":
+        return await inter.response.send_message("Este reto ya no está pendiente.", ephemeral=True)
+    if inter.user.id != st["j"][1]:
+        return await inter.response.send_message("Solo la persona retada puede responder.", ephemeral=True)
+    if accion == "no":
+        _todos(gid).pop(rid, None)
+        eco.guardar()
+        return await inter.response.edit_message(content="❌ Reto rechazado.", view=None)
+    st["estado"] = "jugando"
+    eco.guardar()
+    await inter.response.edit_message(embed=_emb(gid, rid, st, "¡Empieza la partida! Juega cuando quieras, no hay prisa."),
+                                      view=VistaTablero(gid, rid, st))
+
+
+async def jugar(inter, gid, rid, i):
+    st = _todos(gid).get(rid)
+    if not st or st["estado"] != "jugando":
+        return await inter.response.send_message("Este reto ya terminó.", ephemeral=True)
+    if inter.user.id != st["j"][st["turno"]]:
+        return await inter.response.send_message("Todavía no es tu turno. Vuelve cuando quieras 🦊", ephemeral=True)
+    if st["t"][i]:
+        return await inter.response.send_message("Esa casilla ya está ocupada.", ephemeral=True)
+    st["t"][i] = "X" if st["turno"] == 0 else "O"
+    extra = ""
+    g = _ganador(st["t"])
+    if g:
+        st["estado"] = "fin"
+        ganador = st["j"][0 if g == "X" else 1]
+        perdedor = st["j"][1 if g == "X" else 0]
+        st["ganador"] = ganador
+        extra = eco.premio_txt(gid, ganador, "tresenraya", "normal", 30)
+        eco.derrota(gid, perdedor)
+    elif None not in st["t"]:
+        st["estado"] = "fin"
+        extra = "Empate: nadie gana monedas."
+    else:
+        st["turno"] = 1 - st["turno"]
+    eco.guardar()
+    await inter.response.edit_message(embed=_emb(gid, rid, st, extra), view=VistaTablero(gid, rid, st))
+
+
+reto = app_commands.Group(name="reto", description="Retos por turnos: juega cuando quieras, sin límite de tiempo", guild_only=True)
+
+
+@reto.command(name="tresenraya", description="Reta a alguien a tres en raya (sin límite de tiempo)")
+@app_commands.describe(rival="Persona a retar")
+async def reto_ttt(inter: discord.Interaction, rival: discord.Member):
+    if not await eco.canal_ok(inter, "juegos", "tresenraya"):
+        return
+    if rival.bot or rival.id == inter.user.id:
+        return await inter.response.send_message("Elige a otra persona.", ephemeral=True)
+    gid = inter.guild_id
+    rid = f"{int(time.time() * 1000)}{random.randint(10, 99)}"
+    st = {"j": [inter.user.id, rival.id], "t": [None] * 9, "turno": 0, "estado": "pendiente", "ganador": None,
+          "canal": inter.channel_id, "msg": None}
+    _todos(gid)[rid] = st
+    eco.guardar()
+    await inter.response.send_message(content=rival.mention, embed=_emb(gid, rid, st), view=VistaReq(gid, rid))
+    st["msg"] = (await inter.original_response()).id
+    eco.guardar()
+
+
+@reto.command(name="lista", description="Tus retos abiertos y de quién es el turno")
+async def reto_lista(inter: discord.Interaction):
+    gid = inter.guild_id
+    filas = []
+    for rid, st in _todos(gid).items():
+        if st["estado"] == "fin" or inter.user.id not in st["j"]:
+            continue
+        rival = st["j"][1] if st["j"][0] == inter.user.id else st["j"][0]
+        if st["estado"] == "pendiente":
+            estado = "te toca aceptar" if inter.user.id == st["j"][1] else "esperando respuesta"
+        else:
+            estado = "¡tu turno!" if inter.user.id == st["j"][st["turno"]] else "turno del rival"
+        link = f"https://discord.com/channels/{gid}/{st['canal']}/{st['msg']}" if st.get("msg") else ""
+        filas.append(f"• vs <@{rival}> · {estado}" + (f" · [ir al reto]({link})" if link else ""))
+    await inter.response.send_message("\n".join(filas) or "No tienes retos abiertos.", ephemeral=True)
+
+
+def registrar(bot):
+    """Vuelve a enganchar los botones de los retos abiertos tras un reinicio."""
+    for gid_s, s in eco._cargar()["g"].items():
+        for rid, st in s.get("retos", {}).items():
+            if st["estado"] == "fin":
+                continue
+            gid = int(gid_s)
+            if st["estado"] == "pendiente":
+                bot.add_view(VistaReq(gid, rid))
+            else:
+                bot.add_view(VistaTablero(gid, rid, st))
+
+
+def grupos():
+    return [reto]
 ''',
     'domino': r'''"""
 domino.py v3: dominó de muerte con reglas reales.
@@ -6165,6 +7121,7 @@ from discord.ext import tasks
 import motor
 import ahorcado
 import admin
+import retos
 import economia
 import juegos
 import info as foxy_info
@@ -6731,17 +7688,20 @@ INICIO = time.time()
 class Bot(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
-        intents.message_content = True  # actívalo también en el Developer Portal
+        intents.message_content = True
+        intents.members = True
+        intents.presences = True  # actívalo también en el Developer Portal
         super().__init__(intents=intents, activity=discord.Game("/foxy ayuda · Foxy Bot"))
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos()):
+        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos(), *retos.grupos()):
             self.tree.add_command(g)
         domino.iniciar(self)
         ahorcado.iniciar(self)
         juegos.iniciar(self)
         cargar_partidas()
+        retos.registrar(self)
         await self.tree.sync()
         revisar_timeouts.start()
         rotar_estado.start()
@@ -7592,862 +8552,8 @@ async def iniciar_keepalive():
         traceback.print_exc()
 
 
-
-# --- Extensiones visuales, tienda, logros y retos asíncronos (integrado desde foxy_bot_2_discord.py) ---
-import tempfile as _tempfile
-import uuid as _uuid
-from pathlib import Path as _Path
-try:
-    import aiohttp as _aiohttp
-except Exception:
-    _aiohttp = None
-try:
-    from PIL import Image as _Image, ImageDraw as _ImageDraw, ImageFont as _ImageFont, ImageFilter as _ImageFilter
-    _PIL_OK = True
-except Exception:
-    _PIL_OK = False
-
-def _datos_por_defecto() -> dict[str, Any]:
-    return {
-        "usuarios": {},
-        "tienda": {
-            "marcos": {
-                "neon_azul": {
-                    "nombre": "Neón Azul",
-                    "precio": 250,
-                    "color1": "#00E5FF",
-                    "color2": "#0055FF",
-                    "descripcion": "Borde brillante azul cibernético.",
-                    "por_defecto": True,
-                },
-                "fuego_dorado": {
-                    "nombre": "Fuego Dorado",
-                    "precio": 500,
-                    "color1": "#FFB300",
-                    "color2": "#FF3D00",
-                    "descripcion": "Energía cálida en oro y carmesí.",
-                    "por_defecto": True,
-                },
-                "esmeralda": {
-                    "nombre": "Esmeralda Real",
-                    "precio": 400,
-                    "color1": "#00E676",
-                    "color2": "#00695C",
-                    "descripcion": "Acabado verde cristalino.",
-                    "por_defecto": True,
-                },
-                "amatista": {
-                    "nombre": "Amatista Cósmica",
-                    "precio": 750,
-                    "color1": "#D500F9",
-                    "color2": "#311B92",
-                    "descripcion": "Degradado púrpura estelar.",
-                    "por_defecto": True,
-                },
-            },
-            "titulos": {
-                "novato": {
-                    "nombre": "Novato Curioso",
-                    "precio": 100,
-                    "color": "#90CAF9",
-                    "descripcion": "Para quienes dan sus primeros pasos.",
-                    "por_defecto": True,
-                },
-                "estratega": {
-                    "nombre": "Estratega Nocturno",
-                    "precio": 350,
-                    "color": "#CE93D8",
-                    "descripcion": "Domina cada jugada a cualquier hora.",
-                    "por_defecto": True,
-                },
-                "leyenda": {
-                    "nombre": "Leyenda del Servidor",
-                    "precio": 1200,
-                    "color": "#FFD54F",
-                    "descripcion": "Solo para la élite de la comunidad.",
-                    "por_defecto": True,
-                },
-            },
-        },
-        "logros": {
-            "primer_paso": {
-                "nombre": "Primer Paso",
-                "emoji": "🌟",
-                "descripcion": "Consultaste tu perfil por primera vez.",
-            },
-            "retador": {
-                "nombre": "Alma de Retador",
-                "emoji": "⚔️",
-                "descripcion": "Enviaste o aceptaste un reto asíncrono.",
-            },
-            "coleccionista": {
-                "nombre": "Coleccionista",
-                "emoji": "🛒",
-                "descripcion": "Compraste tu primer marco o título.",
-            },
-        },
-        "retos": {},
-        "config": {
-            "recompensa_diaria": 200,
-            "moneda": "🦊 Coins",
-        },
-    }
-
-
-def _slug(texto: str) -> str:
-    limpio = "".join(c.lower() if c.isalnum() else "_" for c in texto.strip())
-    while "__" in limpio:
-        limpio = limpio.replace("__", "_")
-    return limpio.strip("_")[:32] or f"item_{_uuid.uuid4().hex[:6]}"
-
-
-def _hex_a_rgba(color_hex: str, alpha: int = 255) -> tuple[int, int, int, int]:
-    s = (color_hex or "").strip().lstrip("#")
-    if len(s) == 3:
-        s = "".join(ch * 2 for ch in s)
-    if len(s) != 6:
-        return (0, 229, 255, alpha)
-    try:
-        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), alpha)
-    except ValueError:
-        return (0, 229, 255, alpha)
-
-
-class DataStore:
-    def __init__(self, ruta: Path):
-        self.ruta = ruta
-        self.data: dict[str, Any] = _datos_por_defecto()
-        self.cargar()
-
-    def cargar(self) -> None:
-        if not self.ruta.exists():
-            self.guardar()
-            return
-        try:
-            leido = json.loads(self.ruta.read_text(encoding="utf-8"))
-            if isinstance(leido, dict):
-                base = _datos_por_defecto()
-                for k, v in leido.items():
-                    base[k] = v
-                base.setdefault("tienda", {}).setdefault("marcos", {})
-                base.setdefault("tienda", {}).setdefault("titulos", {})
-                base.setdefault("logros", {})
-                base.setdefault("retos", {})
-                base.setdefault("usuarios", {})
-                base.setdefault("config", _datos_por_defecto()["config"])
-                self.data = base
-        except Exception as exc:
-            print(f"[WARN] Error leyendo {self.ruta}: {exc}. Usando copia limpia.")
-            self.data = _datos_por_defecto()
-
-    def guardar(self) -> None:
-        contenido = json.dumps(self.data, ensure_ascii=False, indent=2)
-        fd, tmp_name = _tempfile.mkstemp(dir=str(self.ruta.parent), suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(contenido)
-            os.replace(tmp_name, self.ruta)
-        except Exception:
-            if os.path.exists(tmp_name):
-                os.remove(tmp_name)
-            raise
-
-    def usuario(self, user_id: int) -> dict[str, Any]:
-        uid = str(user_id)
-        if uid not in self.data["usuarios"]:
-            self.data["usuarios"][uid] = {
-                "dinero": 500,
-                "xp": 0,
-                "nivel": 1,
-                "victorias": 0,
-                "derrotas": 0,
-                "logros": [],
-                "marcos": [],
-                "titulos": [],
-                "marco_activo": None,
-                "titulo_activo": None,
-                "ultimo_diario": None,
-                "biografia": "Listo para jugar a cualquier hora.",
-            }
-            self.guardar()
-        return self.data["usuarios"][uid]
-
-    def otorgar_logro(self, user_id: int, logro_id: str) -> bool:
-        if logro_id not in self.data["logros"]:
-            return False
-        u = self.usuario(user_id)
-        if logro_id in u["logros"]:
-            return False
-        u["logros"].append(logro_id)
-        self.guardar()
-        return True
-
-    def agregar_xp(self, user_id: int, cantidad: int) -> bool:
-        u = self.usuario(user_id)
-        u["xp"] += max(0, cantidad)
-        subio = False
-        while u["xp"] >= u["nivel"] * 250:
-            u["xp"] -= u["nivel"] * 250
-            u["nivel"] += 1
-            subio = True
-        self.guardar()
-        return subio
-
-
-DB = DataStore(DATA_PATH)
-
-
-# ==============================================================================
-# GENERADOR GRÁFICO DEL PERFIL (PILLOW)
-# ==============================================================================
-
-def _cargar_fuente(tam: int, bold: bool = False) -> _ImageFont.ImageFont:
-    candidatos = (
-        [
-            "DejaVuSans-Bold.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-            "C:/Windows/Fonts/arialbd.ttf",
-            "C:/Windows/Fonts/segoeuib.ttf",
-            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        ]
-        if bold
-        else [
-            "DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "C:/Windows/Fonts/segoeui.ttf",
-            "/System/Library/Fonts/Supplemental/Arial.ttf",
-        ]
-    )
-    for ruta in candidatos:
-        try:
-            return _ImageFont.truetype(ruta, tam)
-        except Exception:
-            continue
-    return _ImageFont.load_default()
-
-
-def _crear_fondo_degradado(ancho: int, alto: int, c1: tuple[int, int, int], c2: tuple[int, int, int]) -> _Image.Image:
-    base = _Image.new("RGBA", (ancho, alto))
-    draw = _ImageDraw.Draw(base)
-    for y in range(alto):
-        t = y / max(1, alto - 1)
-        r = int(c1[0] * (1 - t) + c2[0] * t)
-        g = int(c1[1] * (1 - t) + c2[1] * t)
-        b = int(c1[2] * (1 - t) + c2[2] * t)
-        draw.line([(0, y), (ancho, y)], fill=(r, g, b, 255))
-    return base
-
-
-async def _descargar_avatar(url: str) -> Optional[_Image.Image]:
-    try:
-        timeout = aiohttp.ClientTimeout(total=8)
-        async with _aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(url) as resp:
-                if resp.status == 200:
-                    raw = await resp.read()
-                    return _Image.open(io.BytesIO(raw)).convert("RGBA")
-    except Exception:
-        return None
-    return None
-
-
-def _dibujar_estrellas_decorativas(draw: _ImageDraw.ImageDraw, ancho: int, alto: int, semilla: int) -> None:
-    rng = random.Random(semilla)
-    for _ in range(42):
-        x = rng.randint(15, ancho - 15)
-        y = rng.randint(15, alto - 15)
-        radio = rng.choice([1, 1, 2, 2, 3])
-        alpha = rng.randint(45, 130)
-        draw.ellipse((x - radio, y - radio, x + radio, y + radio), fill=(255, 255, 255, alpha))
-
-
-def _renderizar_tarjeta_perfil(
-    member: discord.Member,
-    avatar_img: Optional[_Image.Image],
-    datos_u: dict[str, Any],
-) -> io.BytesIO:
-    W, H = 980, 440
-
-    marco_id = datos_u.get("marco_activo")
-    marco_info = DB.data["tienda"]["marcos"].get(marco_id) if marco_id else None
-    if marco_info:
-        c1 = _hex_a_rgba(marco_info.get("color1", "#00E5FF"))
-        c2 = _hex_a_rgba(marco_info.get("color2", "#0055FF"))
-    else:
-        c1 = (88, 101, 242, 255)
-        c2 = (235, 69, 158, 255)
-
-    # Fondo con degradado oscuro y detalles geométricos
-    img = _crear_fondo_degradado(W, H, (16, 18, 34), (29, 22, 48))
-
-    # Brillo ambiental suave en las esquinas
-    glow = _Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gdraw = _ImageDraw.Draw(glow)
-    gdraw.ellipse((-120, -140, 420, 360), fill=(c1[0], c1[1], c1[2], 70))
-    gdraw.ellipse((620, 120, 1140, 560), fill=(c2[0], c2[1], c2[2], 65))
-    glow = glow.filter(_ImageFilter.GaussianBlur(70))
-    img = _Image.alpha_composite(img, glow)
-
-    draw = _ImageDraw.Draw(img)
-    _dibujar_estrellas_decorativas(draw, W, H, member.id)
-
-    # Tarjeta interior estilo glassmorphism
-    draw.rounded_rectangle(
-        (24, 24, W - 24, H - 24),
-        radius=28,
-        fill=(22, 25, 42, 215),
-        outline=(c1[0], c1[1], c1[2], 180),
-        width=3,
-    )
-
-    # Franja decorativa superior
-    draw.rounded_rectangle((28, 28, W - 28, 122), radius=24, fill=(36, 40, 68, 185))
-    draw.line((28, 122, W - 28, 122), fill=(c2[0], c2[1], c2[2], 180), width=2)
-
-    # Fuentes
-    f_nombre = _cargar_fuente(36, bold=True)
-    f_titulo = _cargar_fuente(20, bold=True)
-    f_label = _cargar_fuente(17, bold=False)
-    f_valor = _cargar_fuente(24, bold=True)
-    f_chip = _cargar_fuente(16, bold=True)
-
-    # Avatar circular con anillo de marco
-    av_size = 168
-    av_x, av_y = 58, 76
-    ring_pad = 9
-    draw.ellipse(
-        (av_x - ring_pad, av_y - ring_pad, av_x + av_size + ring_pad, av_y + av_size + ring_pad),
-        fill=c1,
-        outline=c2,
-        width=5,
-    )
-
-    if avatar_img is None:
-        avatar_img = _Image.new("RGBA", (av_size, av_size), (88, 101, 242, 255))
-    av_resized = avatar_img.resize((av_size, av_size), _Image.Resampling.LANCZOS)
-    mask = _Image.new("L", (av_size, av_size), 0)
-    _ImageDraw.Draw(mask).ellipse((0, 0, av_size, av_size), fill=255)
-    img.paste(av_resized, (av_x, av_y), mask)
-
-    # Indicador de estado en línea / ausente / ocupado / desconectado
-    estado_raw = str(member.status) if hasattr(member, "status") else "offline"
-    color_estado = COLORES_ESTADO.get(estado_raw, COLORES_ESTADO["offline"])
-    texto_estado = ETIQUETAS_ESTADO.get(estado_raw, "Desconectado")
-    dot_r = 20
-    dot_cx = av_x + av_size - 16
-    dot_cy = av_y + av_size - 16
-    draw.ellipse(
-        (dot_cx - dot_r - 4, dot_cy - dot_r - 4, dot_cx + dot_r + 4, dot_cy + dot_r + 4),
-        fill=(22, 25, 42, 255),
-    )
-    draw.ellipse(
-        (dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r),
-        fill=color_estado,
-    )
-
-    # Nombre y estado textual
-    tx = 258
-    nombre_mostrado = member.display_name
-    if len(nombre_mostrado) > 22:
-        nombre_mostrado = nombre_mostrado[:21] + "…"
-    draw.text((tx, 46), nombre_mostrado, font=f_nombre, fill=(255, 255, 255, 255))
-
-    # Pill de estado
-    estado_w = int(draw.textlength(texto_estado, font=f_chip)) + 34
-    draw.rounded_rectangle((W - 52 - estado_w, 50, W - 52, 84), radius=17, fill=(14, 16, 28, 220), outline=color_estado, width=2)
-    draw.ellipse((W - 52 - estado_w + 11, 61, W - 52 - estado_w + 23, 73), fill=color_estado)
-    draw.text((W - 52 - estado_w + 30, 58), texto_estado, font=f_chip, fill=(240, 240, 245, 255))
-
-    # Título equipado
-    titulo_id = datos_u.get("titulo_activo")
-    titulo_info = DB.data["tienda"]["titulos"].get(titulo_id) if titulo_id else None
-    if titulo_info:
-        titulo_txt = f"✦ {titulo_info['nombre']}"
-        titulo_col = _hex_a_rgba(titulo_info.get("color", "#FFD54F"))
-    else:
-        titulo_txt = "✦ Aventurero de Foxy"
-        titulo_col = (180, 190, 220, 255)
-    draw.text((tx, 90), titulo_txt, font=f_titulo, fill=titulo_col)
-
-    # Rol principal del servidor
-    top_role = member.top_role if member.top_role and member.top_role.name != "@everyone" else None
-    rol_nombre = top_role.name if top_role else "Miembro"
-    rol_color = (top_role.color.r, top_role.color.g, top_role.color.b, 255) if (top_role and top_role.color.value) else (150, 165, 210, 255)
-    chip_w = min(280, int(draw.textlength(f"ROL: {rol_nombre}", font=f_chip)) + 28)
-    draw.rounded_rectangle((tx, 142, tx + chip_w, 174), radius=12, fill=(38, 42, 66, 230), outline=rol_color, width=2)
-    draw.text((tx + 14, 149), f"ROL: {rol_nombre[:22]}", font=f_chip, fill=(245, 245, 255, 255))
-
-    # Marco equipado badge
-    marco_txt = f"MARCO: {marco_info['nombre']}" if marco_info else "MARCO: Clásico"
-    mw = min(290, int(draw.textlength(marco_txt, font=f_chip)) + 28)
-    draw.rounded_rectangle((tx + chip_w + 14, 142, tx + chip_w + 14 + mw, 174), radius=12, fill=(38, 42, 66, 230), outline=c1, width=2)
-    draw.text((tx + chip_w + 28, 149), marco_txt[:26], font=f_chip, fill=(235, 245, 255, 255))
-
-    # Cuadros de estadísticas: Dinero, Nivel, Victorias/Derrotas
-    moneda = DB.data["config"].get("moneda", "Coins")
-    stats = [
-        ("DINERO", f"{datos_u.get('dinero', 0):,} {moneda}", (255, 215, 90, 255)),
-        ("NIVEL", f"Nv. {datos_u.get('nivel', 1)}", (120, 220, 255, 255)),
-        ("RÉCORD", f"{datos_u.get('victorias', 0)}V - {datos_u.get('derrotas', 0)}D", (140, 245, 170, 255)),
-    ]
-    box_w = 212
-    box_h = 84
-    bx = tx
-    by = 194
-    for label, valor, col in stats:
-        draw.rounded_rectangle((bx, by, bx + box_w, by + box_h), radius=16, fill=(14, 17, 30, 220), outline=(65, 72, 110, 200), width=2)
-        draw.text((bx + 16, by + 13), label, font=f_label, fill=(165, 175, 205, 255))
-        draw.text((bx + 16, by + 40), valor[:16], font=f_valor, fill=col)
-        bx += box_w + 14
-
-    # Barra de XP
-    xp_actual = datos_u.get("xp", 0)
-    xp_meta = max(1, datos_u.get("nivel", 1) * 250)
-    pct = min(1.0, xp_actual / xp_meta)
-    bar_x1, bar_y1, bar_x2, bar_y2 = tx, 298, W - 56, 326
-    draw.rounded_rectangle((bar_x1, bar_y1, bar_x2, bar_y2), radius=14, fill=(12, 14, 24, 240), outline=(70, 78, 120, 200), width=2)
-    fill_w = max(28, int((bar_x2 - bar_x1) * pct)) if pct > 0 else 0
-    if fill_w > 0:
-        draw.rounded_rectangle((bar_x1, bar_y1, bar_x1 + fill_w, bar_y2), radius=14, fill=c1)
-    draw.text((bar_x1 + 14, bar_y1 + 5), f"XP: {xp_actual} / {xp_meta} ({int(pct * 100)}%)", font=f_chip, fill=(255, 255, 255, 255))
-
-    # Sección inferior: Logros obtenidos
-    logros_u = datos_u.get("logros", [])
-    draw.text((58, 348), f"LOGROS DESBLOQUEADOS ({len(logros_u)}/{len(DB.data['logros'])})", font=f_label, fill=(180, 190, 220, 255))
-    lx = 58
-    if not logros_u:
-        draw.text((58, 376), "Aún no tienes logros. ¡Usa el bot y reta a otros jugadores!", font=f_chip, fill=(135, 145, 175, 255))
-    else:
-        for lid in logros_u[:5]:
-            linfo = DB.data["logros"].get(lid)
-            if not linfo:
-                continue
-            badge = f"{linfo.get('emoji', '🏆')} {linfo['nombre'][:15]}"
-            bw = int(draw.textlength(badge, font=f_chip)) + 24
-            if lx + bw > W - 50:
-                break
-            draw.rounded_rectangle((lx, 373, lx + bw, 405), radius=12, fill=(42, 36, 72, 235), outline=c2, width=2)
-            draw.text((lx + 12, 380), badge, font=f_chip, fill=(255, 245, 220, 255))
-            lx += bw + 10
-
-    salida = io.BytesIO()
-    img.save(salida, format="PNG")
-    salida.seek(0)
-    return salida
-
-
-# ==============================================================================
-# VISTAS INTERACTIVAS: RETOS ASÍNCRONOS SIN LÍMITE DE TIEMPO
-# ==============================================================================
-
-class VistaAceptarReto(discord.ui.View):
-    def __init__(self, reto_id: str):
-        super().__init__(timeout=None)
-        self.reto_id = reto_id
-
-    @discord.ui.button(label="Aceptar reto", style=discord.ButtonStyle.success, emoji="⚔️")
-    async def aceptar(self, interaction: discord.Interaction, button: discord.ui.Button):
-        reto = DB.data["retos"].get(self.reto_id)
-        if not reto:
-            await interaction.response.send_message("Este reto ya no existe.", ephemeral=True)
-            return
-        if str(interaction.user.id) != str(reto["objetivo_id"]):
-            await interaction.response.send_message("Solo el jugador retado puede aceptar este duelo.", ephemeral=True)
-            return
-        if reto["estado"] != "pendiente":
-            await interaction.response.send_message(f"Este reto ya está en estado: **{reto['estado']}**.", ephemeral=True)
-            return
-
-        reto["estado"] = "activo"
-        reto["aceptado_en"] = datetime.now(timezone.utc).isoformat()
-        DB.otorgar_logro(interaction.user.id, "retador")
-        DB.guardar()
-
-        embed = discord.Embed(
-            title=f"⚔️ ¡Reto aceptado: {reto['juego_nombre']}!",
-            description=(
-                f"<@{reto['retador_id']}> vs <@{reto['objetivo_id']}>\n"
-                "🕒 **Modo sin límite de tiempo** (pueden jugar a su ritmo desde cualquier zona horaria).\n"
-                f"🆔 ID de partida: `{self.reto_id}`"
-            ),
-            color=discord.Color.green(),
-        )
-        for child in self.children:
-            child.disabled = True
-        await interaction.response.edit_message(embed=embed, view=self)
-
-    @discord.ui.button(label="Rechazar", style=discord.ButtonStyle.danger, emoji="✖️")
-    async def rechazar(self, interaction: discord.Interaction, button: discord.ui.Button):
-        reto = DB.data["retos"].get(self.reto_id)
-        if not reto:
-            await interaction.response.send_message("Este reto ya no existe.", ephemeral=True)
-            return
-        if str(interaction.user.id) not in (str(reto["objetivo_id"]), str(reto["retador_id"])):
-            await interaction.response.send_message("No participas en este reto.", ephemeral=True)
-            return
-        reto["estado"] = "rechazado"
-        DB.guardar()
-        for child in self.children:
-            child.disabled = True
-        await interaction.response.edit_message(
-            content=f"❌ Reto `{self.reto_id}` cancelado por {interaction.user.mention}.",
-            embed=None,
-            view=self,
-        )
-
-
-class SelectJuegoReto(discord.ui.Select):
-    def __init__(self, objetivo_id: int, retador_id: int):
-        self.objetivo_id = objetivo_id
-        self.retador_id = retador_id
-        opciones = [
-            discord.SelectOption(label=nombre, value=clave, description=desc, emoji="🎮")
-            for clave, nombre, desc in JUEGOS_DISPONIBLES
-        ]
-        super().__init__(
-            placeholder="Elige un juego para retar (sin límite de tiempo)...",
-            min_values=1,
-            max_values=1,
-            options=opciones,
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        if interaction.user.id != self.retador_id:
-            await interaction.response.send_message("Solo quien abrió el menú puede elegir el juego.", ephemeral=True)
-            return
-        juego_clave = self.values[0]
-        juego_nombre = next((n for k, n, _ in JUEGOS_DISPONIBLES if k == juego_clave), juego_clave)
-        reto_id = _uuid.uuid4().hex[:8]
-        DB.data["retos"][reto_id] = {
-            "id": reto_id,
-            "retador_id": str(self.retador_id),
-            "objetivo_id": str(self.objetivo_id),
-            "juego": juego_clave,
-            "juego_nombre": juego_nombre,
-            "estado": "pendiente",
-            "creado_en": datetime.now(timezone.utc).isoformat(),
-            "sin_tiempo": True,
-        }
-        DB.otorgar_logro(self.retador_id, "retador")
-        DB.guardar()
-
-        embed = discord.Embed(
-            title=f"🎮 ¡Nuevo reto de {juego_nombre}!",
-            description=(
-                f"{interaction.user.mention} ha retado a <@{self.objetivo_id}>.\n"
-                "🕒 **Sin límite de tiempo** (asíncrono para distintas zonas horarias).\n"
-                f"🆔 Partida: `{reto_id}`"
-            ),
-            color=discord.Color.blurple(),
-        )
-        await interaction.response.send_message(
-            content=f"<@{self.objetivo_id}>",
-            embed=embed,
-            view=VistaAceptarReto(reto_id),
-        )
-
-
-class VistaElegirJuego(discord.ui.View):
-    def __init__(self, objetivo_id: int, retador_id: int):
-        super().__init__(timeout=None)
-        self.add_item(SelectJuegoReto(objetivo_id, retador_id))
-
-
-class VistaPerfil(discord.ui.View):
-    def __init__(self, objetivo_id: int):
-        super().__init__(timeout=None)
-        self.objetivo_id = objetivo_id
-
-    @discord.ui.button(label="Retar a este jugador", style=discord.ButtonStyle.primary, emoji="⚔️")
-    async def retar(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id == self.objetivo_id:
-            await interaction.response.send_message("No puedes retarte a ti mismo.", ephemeral=True)
-            return
-        await interaction.response.send_message(
-            f"Elige el juego para retar a <@{self.objetivo_id}> (sin límite de tiempo):",
-            view=VistaElegirJuego(self.objetivo_id, interaction.user.id),
-            ephemeral=True,
-        )
-
-
-# ==============================================================================
-# INICIALIZACIÓN DEL BOT
-# ==============================================================================
-
-intents = discord.Intents.default()
-intents.message_content = True
-intents.members = True
-intents.presences = True
-
-
-def _es_admin(interaction: discord.Interaction) -> bool:
-    if interaction.user.id == interaction.guild.owner_id if interaction.guild else False:
-        return True
-    perms = getattr(interaction.user, "guild_permissions", None)
-    return bool(perms and perms.administrator)
-
-
 @bot.event
 async def on_ready():
-    print(f"FoxyBot conectado como {bot.user} (ID: {bot.user.id})")
-    try:
-        synced = await bot.tree.sync()
-        print(f"Comandos slash sincronizados: {len(synced)}")
-    except Exception as exc:
-        print(f"[WARN] No se pudieron sincronizar los comandos slash: {exc}")
-
-
-# ==============================================================================
-# COMANDOS DE PERFIL Y ECONOMÍA
-# ==============================================================================
-
-@bot.tree.command(name="perfil", description="Muestra la tarjeta visual del perfil de un jugador con botón de reto.")
-@app_commands.describe(usuario="Jugador a consultar (opcional).")
-async def cmd_perfil(interaction: discord.Interaction, usuario: Optional[discord.Member] = None):
-    await interaction.response.defer()
-    objetivo = usuario or interaction.user
-    if not isinstance(objetivo, discord.Member) and interaction.guild:
-        objetivo = interaction.guild.get_member(objetivo.id) or objetivo
-
-    u = DB.usuario(objetivo.id)
-    DB.otorgar_logro(objetivo.id, "primer_paso")
-    avatar_img = await _descargar_avatar(str(objetivo.display_avatar.with_size(256).url))
-    buffer = _renderizar_tarjeta_perfil(objetivo, avatar_img, u)
-    archivo = discord.File(fp=buffer, filename="perfil_foxy.png")
-
-    vista = VistaPerfil(objetivo.id)
-    await interaction.followup.send(file=archivo, view=vista)
-
-
-@bot.tree.command(name="diario", description="Reclama tu recompensa diaria de dinero y XP.")
-async def cmd_diario(interaction: discord.Interaction):
-    u = DB.usuario(interaction.user.id)
-    hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    if u.get("ultimo_diario") == hoy:
-        await interaction.response.send_message("Ya reclamaste tu recompensa diaria hoy. ¡Vuelve mañana!", ephemeral=True)
-        return
-    recompensa = int(DB.data["config"].get("recompensa_diaria", 200))
-    u["dinero"] += recompensa
-    u["ultimo_diario"] = hoy
-    subio = DB.agregar_xp(interaction.user.id, 60)
-    moneda = DB.data["config"].get("moneda", "Coins")
-    msg = f"Recibiste **{recompensa:,} {moneda}** y **60 XP**."
-    if subio:
-        msg += f" ¡Subiste al **Nivel {u['nivel']}**! 🎉"
-    await interaction.response.send_message(msg)
-
-
-# ==============================================================================
-# TIENDA: VER, COMPRAR, EQUIPAR, AGREGAR Y BORRAR (ADMIN/OWNER)
-# ==============================================================================
-
-@bot.tree.command(name="tienda", description="Muestra los marcos y títulos disponibles.")
-async def cmd_tienda(interaction: discord.Interaction):
-    moneda = DB.data["config"].get("moneda", "Coins")
-    marcos = DB.data["tienda"]["marcos"]
-    titulos = DB.data["tienda"]["titulos"]
-
-    embed = discord.Embed(title="🛒 Tienda de FoxyBot", color=discord.Color.gold())
-    if marcos:
-        txt_m = "\n".join(
-            f"• `{mid}` — **{m['nombre']}** ({m['precio']:,} {moneda})\n  _{m.get('descripcion', '')}_"
-            for mid, m in marcos.items()
-        )
-    else:
-        txt_m = "_No hay marcos en la tienda._"
-    embed.add_field(name="🖼️ Marcos de Perfil", value=txt_m[:1024], inline=False)
-
-    if titulos:
-        txt_t = "\n".join(
-            f"• `{tid}` — **{t['nombre']}** ({t['precio']:,} {moneda})\n  _{t.get('descripcion', '')}_"
-            for tid, t in titulos.items()
-        )
-    else:
-        txt_t = "_No hay títulos en la tienda._"
-    embed.add_field(name="✨ Títulos", value=txt_t[:1024], inline=False)
-    await interaction.response.send_message(embed=embed)
-
-
-@bot.tree.command(name="comprar", description="Compra y equipa un marco o título de la tienda.")
-@app_commands.describe(tipo="marco o titulo", item_id="ID exacto que aparece en /tienda")
-@app_commands.choices(tipo=[
-    app_commands.Choice(name="Marco", value="marcos"),
-    app_commands.Choice(name="Título", value="titulos"),
-])
-async def cmd_comprar(interaction: discord.Interaction, tipo: app_commands.Choice[str], item_id: str):
-    cat = tipo.value
-    item = DB.data["tienda"][cat].get(item_id)
-    if not item:
-        await interaction.response.send_message(f"No existe `{item_id}` en {tipo.name.lower()}s.", ephemeral=True)
-        return
-    u = DB.usuario(interaction.user.id)
-    lista = u["marcos"] if cat == "marcos" else u["titulos"]
-    if item_id in lista:
-        if cat == "marcos":
-            u["marco_activo"] = item_id
-        else:
-            u["titulo_activo"] = item_id
-        DB.guardar()
-        await interaction.response.send_message(f"Ya lo tenías. **{item['nombre']}** ha sido equipado.")
-        return
-
-    precio = int(item["precio"])
-    if u["dinero"] < precio:
-        await interaction.response.send_message("No tienes suficiente dinero para comprar esto.", ephemeral=True)
-        return
-    u["dinero"] -= precio
-    lista.append(item_id)
-    if cat == "marcos":
-        u["marco_activo"] = item_id
-    else:
-        u["titulo_activo"] = item_id
-    DB.otorgar_logro(interaction.user.id, "coleccionista")
-    DB.guardar()
-    await interaction.response.send_message(f"¡Compraste y equipaste **{item['nombre']}**!")
-
-
-@bot.tree.command(name="tienda_agregar_marco", description="[Admin] Agrega un nuevo marco a la tienda.")
-async def cmd_tienda_agregar_marco(
-    interaction: discord.Interaction,
-    nombre: str,
-    precio: int,
-    color1_hex: str,
-    color2_hex: str,
-    descripcion: str = "Marco personalizado.",
-):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    mid = _slug(nombre)
-    DB.data["tienda"]["marcos"][mid] = {
-        "nombre": nombre,
-        "precio": max(0, precio),
-        "color1": color1_hex,
-        "color2": color2_hex,
-        "descripcion": descripcion,
-        "por_defecto": False,
-    }
-    DB.guardar()
-    await interaction.response.send_message(f"✅ Marco **{nombre}** agregado con ID `{mid}`.")
-
-
-@bot.tree.command(name="tienda_agregar_titulo", description="[Admin] Agrega un nuevo título a la tienda.")
-async def cmd_tienda_agregar_titulo(
-    interaction: discord.Interaction,
-    nombre: str,
-    precio: int,
-    color_hex: str = "#FFD54F",
-    descripcion: str = "Título personalizado.",
-):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    tid = _slug(nombre)
-    DB.data["tienda"]["titulos"][tid] = {
-        "nombre": nombre,
-        "precio": max(0, precio),
-        "color": color_hex,
-        "descripcion": descripcion,
-        "por_defecto": False,
-    }
-    DB.guardar()
-    await interaction.response.send_message(f"✅ Título **{nombre}** agregado con ID `{tid}`.")
-
-
-@bot.tree.command(name="tienda_borrar", description="[Admin] Borra cualquier marco o título (incluso los por defecto).")
-@app_commands.choices(tipo=[
-    app_commands.Choice(name="Marco", value="marcos"),
-    app_commands.Choice(name="Título", value="titulos"),
-])
-async def cmd_tienda_borrar(interaction: discord.Interaction, tipo: app_commands.Choice[str], item_id: str):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    cat = tipo.value
-    if item_id not in DB.data["tienda"][cat]:
-        await interaction.response.send_message(f"No se encontró `{item_id}` en {cat}.", ephemeral=True)
-        return
-    borrado = DB.data["tienda"][cat].pop(item_id)
-    for u in DB.data["usuarios"].values():
-        if cat == "marcos" and u.get("marco_activo") == item_id:
-            u["marco_activo"] = None
-        if cat == "titulos" and u.get("titulo_activo") == item_id:
-            u["titulo_activo"] = None
-    DB.guardar()
-    await interaction.response.send_message(f"🗑️ Eliminado **{borrado['nombre']}** (`{item_id}`) de la tienda.")
-
-
-# ==============================================================================
-# LOGROS ADMINISTRABLES (ADMIN / OWNER)
-# ==============================================================================
-
-@bot.tree.command(name="logros", description="Lista todos los logros disponibles en el servidor.")
-async def cmd_logros(interaction: discord.Interaction):
-    logros = DB.data["logros"]
-    if not logros:
-        await interaction.response.send_message("No hay logros configurados todavía.")
-        return
-    embed = discord.Embed(title="🏆 Logros del Servidor", color=discord.Color.purple())
-    for lid, info in logros.items():
-        embed.add_field(
-            name=f"{info.get('emoji', '🏆')} {info['nombre']} (`{lid}`)",
-            value=info.get("descripcion", "Sin descripción."),
-            inline=False,
-        )
-    await interaction.response.send_message(embed=embed)
-
-
-@bot.tree.command(name="logro_crear", description="[Admin] Crea un nuevo logro personalizado.")
-async def cmd_logro_crear(interaction: discord.Interaction, nombre: str, descripcion: str, emoji: str = "🏆"):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    lid = _slug(nombre)
-    DB.data["logros"][lid] = {"nombre": nombre, "descripcion": descripcion, "emoji": emoji}
-    DB.guardar()
-    await interaction.response.send_message(f"✅ Logro **{emoji} {nombre}** creado con ID `{lid}`.")
-
-
-@bot.tree.command(name="logro_otorgar", description="[Admin] Otorga un logro a un usuario.")
-async def cmd_logro_otorgar(interaction: discord.Interaction, usuario: discord.Member, logro_id: str):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    if logro_id not in DB.data["logros"]:
-        await interaction.response.send_message(f"No existe el logro `{logro_id}`.", ephemeral=True)
-        return
-    if DB.otorgar_logro(usuario.id, logro_id):
-        info = DB.data["logros"][logro_id]
-        await interaction.response.send_message(f"🎉 {usuario.mention} recibió el logro **{info['emoji']} {info['nombre']}**.")
-    else:
-        await interaction.response.send_message(f"{usuario.mention} ya tenía ese logro.", ephemeral=True)
-
-
-@bot.tree.command(name="logro_borrar", description="[Admin] Borra un logro del servidor.")
-async def cmd_logro_borrar(interaction: discord.Interaction, logro_id: str):
-    if not _es_admin(interaction):
-        await interaction.response.send_message("Solo administradores o el owner pueden usar este comando.", ephemeral=True)
-        return
-    if logro_id not in DB.data["logros"]:
-        await interaction.response.send_message(f"No existe el logro `{logro_id}`.", ephemeral=True)
-        return
-    borrado = DB.data["logros"].pop(logro_id)
-    for u in DB.data["usuarios"].values():
-        if logro_id in u.get("logros", []):
-            u["logros"].remove(logro_id)
-    DB.guardar()
-    await interaction.response.send_message(f"🗑️ Logro **{borrado['nombre']}** eliminado.")
-
-
-
-@bot.event
-async def on_ready():
-    try:
-        synced = await bot.tree.sync()
-        print(f"🔄 Comandos slash sincronizados: {len(synced)}", flush=True)
-    except Exception as exc:
-        print(f"⚠️ No se pudieron sincronizar comandos slash: {exc}", flush=True)
     print(f"🦊 Foxy Bot conectado como {bot.user} · imagen del tablero: {'sí' if motor.cairosvg else 'no (modo texto)'}", flush=True)
 
 
