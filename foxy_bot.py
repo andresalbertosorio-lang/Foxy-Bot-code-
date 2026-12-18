@@ -2479,6 +2479,13 @@ AJUSTES = {
 grupo = app_commands.Group(name="foxy-admin", description="Configura economía, juegos, tienda y casino",
                            guild_only=True)
 
+usuarios = app_commands.Group(name="usuarios", description="Dinero, objetos y bloqueos de personas")
+tienda = app_commands.Group(name="tienda", description="Objetos, marcos, fondos, títulos, estilos y precios")
+logros = app_commands.Group(name="logros", description="Logros que dan monedas al cumplir una meta")
+juegos = app_commands.Group(name="juegos", description="Activar juegos, recompensas y canales de cada juego")
+for _g in (usuarios, tienda, logros, juegos):
+    grupo.add_command(_g)
+
 
 async def admin_ok(inter):
     p = inter.permissions
@@ -2512,7 +2519,7 @@ async def cfg_canal(inter: discord.Interaction, tipo: app_commands.Choice[str], 
     await eco.log_admin(inter, f"canal {tipo.name} → {canal.mention if canal else 'todos'}")
 
 
-@grupo.command(name="canal-juego", description="Canal propio para un juego concreto (sin canal = el general de Juegos)")
+@juegos.command(name="canal", description="Canal propio para un juego concreto (sin canal = el general de Juegos)")
 @app_commands.choices(juego=JUEGO_OPC)
 async def cfg_canal_juego(inter: discord.Interaction, juego: app_commands.Choice[str], canal: Optional[discord.TextChannel] = None):
     if not await admin_ok(inter):
@@ -2527,7 +2534,7 @@ async def cfg_canal_juego(inter: discord.Interaction, juego: app_commands.Choice
     await eco.log_admin(inter, f"canal de {juego.name} → {canal.mention if canal else 'general'}")
 
 
-@grupo.command(name="juego", description="Activa o desactiva un juego en este servidor")
+@juegos.command(name="activar", description="Activa o desactiva un juego en este servidor")
 @app_commands.choices(juego=JUEGO_OPC)
 async def cfg_juego(inter: discord.Interaction, juego: app_commands.Choice[str], activo: bool):
     if not await admin_ok(inter):
@@ -2542,7 +2549,7 @@ async def cfg_juego(inter: discord.Interaction, juego: app_commands.Choice[str],
     await eco.log_admin(inter, f"{juego.name} {'activado' if activo else 'desactivado'}")
 
 
-@grupo.command(name="recompensa", description="Monedas base que da un juego al ganar (0 = valor por defecto)")
+@juegos.command(name="recompensa", description="Monedas base que da un juego al ganar (0 = valor por defecto)")
 @app_commands.choices(juego=JUEGO_OPC)
 async def cfg_recompensa(inter: discord.Interaction, juego: app_commands.Choice[str], cantidad: app_commands.Range[int, 0, 1_000_000]):
     if not await admin_ok(inter):
@@ -2623,7 +2630,7 @@ def _quien(inter, usuario):
     return eco.usr(inter.guild_id, usuario.id)
 
 
-@grupo.command(name="dar", description="Da monedas a alguien")
+@usuarios.command(name="dar", description="Da monedas a alguien")
 async def cfg_dar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 1, 100_000_000]):
     if not await admin_ok(inter):
         return
@@ -2633,7 +2640,7 @@ async def cfg_dar(inter: discord.Interaction, usuario: discord.Member, cantidad:
     await eco.log_admin(inter, f"dio {_num(cantidad)} a {usuario.mention}")
 
 
-@grupo.command(name="quitar", description="Quita monedas a alguien")
+@usuarios.command(name="quitar", description="Quita monedas a alguien")
 async def cfg_quitar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 1, 100_000_000]):
     if not await admin_ok(inter):
         return
@@ -2644,7 +2651,7 @@ async def cfg_quitar(inter: discord.Interaction, usuario: discord.Member, cantid
     await eco.log_admin(inter, f"quitó {_num(cantidad)} a {usuario.mention}")
 
 
-@grupo.command(name="fijar", description="Fija el saldo exacto de alguien")
+@usuarios.command(name="fijar", description="Fija el saldo exacto de alguien")
 async def cfg_fijar(inter: discord.Interaction, usuario: discord.Member, cantidad: app_commands.Range[int, 0, 1_000_000_000]):
     if not await admin_ok(inter):
         return
@@ -2654,7 +2661,7 @@ async def cfg_fijar(inter: discord.Interaction, usuario: discord.Member, cantida
     await eco.log_admin(inter, f"fijó el saldo de {usuario.mention} en {_num(cantidad)}")
 
 
-@grupo.command(name="reiniciar", description="Borra todos los datos de economía de una persona")
+@usuarios.command(name="reiniciar", description="Borra todos los datos de economía de una persona")
 async def cfg_reiniciar(inter: discord.Interaction, usuario: discord.Member):
     if not await admin_ok(inter):
         return
@@ -2664,7 +2671,7 @@ async def cfg_reiniciar(inter: discord.Interaction, usuario: discord.Member):
     await eco.log_admin(inter, f"reinició los datos de {usuario.mention}")
 
 
-@grupo.command(name="usuario", description="Mira todo lo de una persona: saldo, nivel, objetos y estadísticas")
+@usuarios.command(name="usuario", description="Mira todo lo de una persona: saldo, nivel, objetos y estadísticas")
 async def cfg_usuario(inter: discord.Interaction, usuario: discord.Member):
     if not await admin_ok(inter):
         return
@@ -2683,7 +2690,7 @@ async def _auto_objetos(inter, actual):
     return [app_commands.Choice(name=v["n"][:100], value=k) for k, v in its.items() if a in k or a in v["n"].lower()][:25]
 
 
-@grupo.command(name="dar-objeto", description="Regala un objeto de la tienda")
+@usuarios.command(name="dar-objeto", description="Regala un objeto de la tienda")
 async def cfg_dar_obj(inter: discord.Interaction, usuario: discord.Member, objeto: str, cantidad: app_commands.Range[int, 1, 1000] = 1):
     if not await admin_ok(inter):
         return
@@ -2697,7 +2704,7 @@ async def cfg_dar_obj(inter: discord.Interaction, usuario: discord.Member, objet
     await eco.log_admin(inter, f"dio {cantidad}× {it['n']} a {usuario.mention}")
 
 
-@grupo.command(name="quitar-objeto", description="Quita un objeto del inventario de alguien")
+@usuarios.command(name="quitar-objeto", description="Quita un objeto del inventario de alguien")
 async def cfg_quitar_obj(inter: discord.Interaction, usuario: discord.Member, objeto: str, cantidad: app_commands.Range[int, 1, 1000] = 1):
     if not await admin_ok(inter):
         return
@@ -2712,7 +2719,7 @@ cfg_dar_obj.autocomplete("objeto")(_auto_objetos)
 cfg_quitar_obj.autocomplete("objeto")(_auto_objetos)
 
 
-@grupo.command(name="bloquear", description="Impide que alguien use juegos, economía y casino")
+@usuarios.command(name="bloquear", description="Impide que alguien use juegos, economía y casino")
 async def cfg_bloquear(inter: discord.Interaction, usuario: discord.Member):
     if not await admin_ok(inter):
         return
@@ -2724,7 +2731,7 @@ async def cfg_bloquear(inter: discord.Interaction, usuario: discord.Member):
     await eco.log_admin(inter, f"bloqueó a {usuario.mention}")
 
 
-@grupo.command(name="desbloquear", description="Quita el bloqueo a alguien")
+@usuarios.command(name="desbloquear", description="Quita el bloqueo a alguien")
 async def cfg_desbloquear(inter: discord.Interaction, usuario: discord.Member):
     if not await admin_ok(inter):
         return
@@ -2768,7 +2775,7 @@ def _hex(v):
     return "#" + v.lower()
 
 
-@grupo.command(name="tienda-crear", description="Crea marcos, fondos, títulos, estilos, objetos o roles para la tienda")
+@tienda.command(name="crear", description="Crea marcos, fondos, títulos, estilos, objetos o roles para la tienda")
 @app_commands.choices(tipo=TIPO_ITEM)
 @app_commands.describe(nombre="Nombre (puede llevar emoji)", precio="Precio", descripcion="Qué es", tipo="Tipo de objeto",
                        texto_titulo="Solo título: el texto que aparece", c1="Color 1 (hex, ej. #f97316)", c2="Color 2 (hex)",
@@ -2797,7 +2804,7 @@ async def cfg_tienda_crear(inter: discord.Interaction, nombre: str, precio: app_
         return await inter.response.send_message(err, ephemeral=True)
     c = eco.cfg(inter.guild_id)
     if len(c["custom"]) >= 40:
-        return await inter.response.send_message("Máximo 40 objetos propios. Borra alguno con `/foxy-admin tienda-borrar`.", ephemeral=True)
+        return await inter.response.send_message("Máximo 40 objetos propios. Borra alguno con `/foxy-admin tienda borrar`.", ephemeral=True)
     k = f"c{int(time.time() * 1000)}{random.randint(0, 999)}"
     it = {"n": nombre[:80], "p": precio, "d": descripcion[:100], "tipo": t, "rol": rol.id if rol else None}
     if t == "titulo":
@@ -2827,7 +2834,7 @@ async def _auto_propios(inter, actual):
     return [app_commands.Choice(name=v["n"][:100], value=k) for k, v in eco.cfg(inter.guild_id)["custom"].items() if a in v["n"].lower()][:25]
 
 
-@grupo.command(name="tienda-borrar", description="Borra un objeto de tienda propio")
+@tienda.command(name="borrar", description="Borra un objeto de tienda propio")
 async def cfg_tienda_borrar(inter: discord.Interaction, objeto: str):
     if not await admin_ok(inter):
         return
@@ -2841,7 +2848,7 @@ async def cfg_tienda_borrar(inter: discord.Interaction, objeto: str):
 cfg_tienda_borrar.autocomplete("objeto")(_auto_propios)
 
 
-@grupo.command(name="precio", description="Cambia el precio de cualquier objeto de la tienda")
+@tienda.command(name="precio", description="Cambia el precio de cualquier objeto de la tienda")
 async def cfg_precio(inter: discord.Interaction, objeto: str, precio: app_commands.Range[int, 1, 100_000_000]):
     if not await admin_ok(inter):
         return
@@ -2857,7 +2864,7 @@ async def cfg_precio(inter: discord.Interaction, objeto: str, precio: app_comman
 cfg_precio.autocomplete("objeto")(_auto_objetos)
 
 
-@grupo.command(name="objeto", description="Muestra u oculta un objeto de fábrica en la tienda")
+@tienda.command(name="objeto", description="Muestra u oculta un objeto de fábrica en la tienda")
 @app_commands.choices(objeto=[app_commands.Choice(name=v["n"][:100], value=k) for k, v in eco.ITEMS.items()])
 async def cfg_objeto(inter: discord.Interaction, objeto: app_commands.Choice[str], disponible: bool):
     if not await admin_ok(inter):
@@ -3097,7 +3104,7 @@ TIPO_LOGRO = [app_commands.Choice(name=n, value=v) for n, v in [
     ("Racha diaria", "racha"), ("Apuestas en el casino", "apuestas"), ("Victorias en un juego concreto", "juego")]]
 
 
-@grupo.command(name="logro-crear", description="Crea un logro que da monedas al cumplir una meta")
+@logros.command(name="crear", description="Crea un logro que da monedas al cumplir una meta")
 @app_commands.choices(tipo=TIPO_LOGRO, juego=JUEGO_OPC)
 @app_commands.describe(nombre="Nombre del logro", meta="Cantidad necesaria", premio="Monedas al conseguirlo",
                        juego="Solo para «Victorias en un juego concreto»")
@@ -3110,7 +3117,7 @@ async def cfg_logro_crear(inter: discord.Interaction, nombre: str, tipo: app_com
         return await inter.response.send_message("Elige el juego en el campo «juego».", ephemeral=True)
     lista = eco.cfg(inter.guild_id)["logros"]
     if len(lista) >= 30:
-        return await inter.response.send_message("Máximo 30 logros. Borra alguno con `/foxy-admin logro-borrar`.", ephemeral=True)
+        return await inter.response.send_message("Máximo 30 logros. Borra alguno con `/foxy-admin logros borrar`.", ephemeral=True)
     lid = f"l{int(time.time() * 1000)}{random.randint(0, 999)}"
     lista.append({"id": lid, "nombre": nombre[:40], "tipo": tipo.value, "meta": meta, "premio": premio,
                   "juego": juego.value if juego else None})
@@ -3124,7 +3131,7 @@ async def _auto_logros(inter, actual):
             if actual.lower() in l["nombre"].lower()][:25]
 
 
-@grupo.command(name="logro-borrar", description="Borra un logro del servidor")
+@logros.command(name="borrar", description="Borra un logro del servidor")
 async def cfg_logro_borrar(inter: discord.Interaction, logro: str):
     if not await admin_ok(inter):
         return
