@@ -667,8 +667,8 @@ ARCHIVOS = {
     "motor.py": "Motor de ajedrez, modos de juego y lecciones.",
     "domino.py": "Juego de dominó (2 o 4 jugadores).",
     "ahorcado.py": "Juego del ahorcado (solitario o multijugador).",
-    "admin.py": "Panel de administración /foxy-config, publicidad (/invitar, /promocion) y herramientas del dueño.",
-    "economia.py": "Foxcoins, /diario, tienda, inventario, perfil, ranking, casino y /foxy-config.",
+    "admin.py": "Panel de administración /foxy-admin, publicidad (/invitar, /promocion) y herramientas del dueño.",
+    "economia.py": "Foxcoins, /diario, tienda, inventario, perfil, ranking, casino y /foxy-admin.",
     "juegos.py": "12 juegos: wordle, uno, adivina quién, solitario, tres en raya, conecta 4, memoria, trivia, blackjack, mastermind, mayor o menor y buscaminas.",
     "info.py": "Este archivo con la información del bot.",
     "requirements.txt": "Dependencias de Python.",
@@ -829,7 +829,7 @@ COMANDOS = {
         ('novedades', 'Qué hay de nuevo en Foxy Bot'),
         ('estadisticas', 'Números de Foxy Bot: servidores, jugadores y partidas'),
     ],
-    "foxy-config": [
+    "foxy-admin": [
         ('canal', 'Elige en qué canal funciona cada cosa (sin canal = en todos)'),
         ('canal-juego', 'Canal propio para un juego concreto (sin canal = el general de Juegos)'),
         ('juego', 'Activa o desactiva un juego en este servidor'),
@@ -854,7 +854,7 @@ COMANDOS = {
         ('reiniciar-servidor', '⚠️ Borra el saldo y los datos de TODAS las personas'),
         ('promocion', 'Publica un anuncio de Foxy Bot con imagen y botón de invitación'),
     ],
-    "foxy-dueno": [
+    "foxy-owner-config": [
         ('enlaces', 'Pon el enlace de tu web y de tu servidor de soporte'),
         ('novedades', 'Texto de /novedades (vacío = el de fábrica)'),
         ('estados', 'Frases que Foxy muestra como estado, separadas por | (vacío = por defecto)'),
@@ -891,14 +891,20 @@ except Exception:  # sin Pillow no hay imágenes
 _F = {}
 
 
+FAMILIAS = {
+    "sans": ["/system/fonts/Roboto-Bold.ttf", "/system/fonts/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf"],
+    "serif": ["/system/fonts/DroidSerif-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"],
+    "mono": ["/system/fonts/DroidSansMono.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"],
+}
+ACTUAL = "sans"   # lo cambia cada servidor con /foxy-admin fuente
+
+
 def fuente(t, negrita=True):
-    k = (t, negrita)
+    k = (t, negrita, ACTUAL)
     if k in _F or ImageFont is None:
         return _F.get(k)
-    rutas = (["/system/fonts/Roboto-Bold.ttf", "/system/fonts/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf"]
-             if negrita else ["/system/fonts/Roboto-Regular.ttf", "/system/fonts/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "DejaVuSans.ttf"])
     f = None
-    for r in rutas + ["/system/fonts/DroidSans.ttf"]:
+    for r in FAMILIAS.get(ACTUAL, FAMILIAS["sans"]) + ["/system/fonts/DroidSans.ttf"]:
         try:
             f = ImageFont.truetype(r, t)
             break
@@ -1239,6 +1245,27 @@ def insignia(im, cx, cy, r, color, tipo, activa=True):
 
 
 # ---------------------------------------------------------------- perfil
+def nombre_mixto(im, cx, cy, t, tam, color="#ffffff", sombra=True):
+    """Texto centrado que dibuja los emojis a color (Noto Color Emoji si el sistema lo tiene)."""
+    d = ImageDraw.Draw(im)
+    f = fuente(tam)
+    piezas = []
+    for ch in t:
+        em = _emoji(ch, int(tam * 1.15)) if ord(ch) >= 0x1F000 else None
+        piezas.append(("e", em) if em is not None else ("t", ch))
+    total = sum(v.width if k == "e" else ancho_texto(d, v, tam) for k, v in piezas)
+    x, y = cx - total / 2, cy - tam * .6
+    for k, v in piezas:
+        if k == "e":
+            im.paste(v, (int(x), int(y)), v)
+            x += v.width
+        else:
+            if sombra:
+                d.text((x + 2, y + 2), v, font=f, fill=(0, 0, 0))
+            d.text((x, y), v, font=f, fill=color)
+            x += ancho_texto(d, v, tam)
+
+
 def perfil(nombre, u, p, avatar=None, rol=("Miembro", "#94a3b8"), moneda="Foxcoins", estado=None):
     """Tarjeta de perfil 900x560. p: dict con nivel, frac, xp_txt, pos, wr, desde, marco, fondo, titulo, top_juegos."""
     W, H = 900, 560
@@ -1252,7 +1279,7 @@ def perfil(nombre, u, p, avatar=None, rol=("Miembro", "#94a3b8"), moneda="Foxcoi
     # avatar con marco
     cx, cy, r = 162, 150, 88
     if avatar is not None:
-        av = avatar.convert("RGBA").resize((2 * r, 2 * r))
+        av = avatar.convert("RGBA").resize((2 * r, 2 * r), Image.LANCZOS)
         m = Image.new("L", av.size, 0)
         ImageDraw.Draw(m).ellipse([0, 0, 2 * r - 1, 2 * r - 1], fill=255)
         im.paste(av, (cx - r, cy - r), m)
@@ -1266,7 +1293,7 @@ def perfil(nombre, u, p, avatar=None, rol=("Miembro", "#94a3b8"), moneda="Foxcoi
     centrar(d, cx + 78, cy + 80, str(p["nivel"]), "#fde68a", fuente(28))
     centrar(d, cx + 78, cy + 103, "NIVEL", "#fbbf24", fuente(9))
     # nombre, rol y título
-    centrar(d, 162, 278, nombre[:16], "#ffffff", fuente(30), True)
+    nombre_mixto(im, 162, 278, nombre[:16], 30, "#ffffff")
     rc = rol[1]
     tw = ancho_texto(d, rol[0][:18], 16) + 34
     d.rounded_rectangle([162 - tw / 2, 305, 162 + tw / 2, 335], 15, fill=_rgb(rc) + (50,) if False else mezcla(rc, "#0f172a", .65), outline=rc, width=2)
@@ -1275,7 +1302,7 @@ def perfil(nombre, u, p, avatar=None, rol=("Miembro", "#94a3b8"), moneda="Foxcoi
     titulo = p["titulo"] or "Sin título"
     tw = ancho_texto(d, titulo, 15) + 28
     d.rounded_rectangle([162 - tw / 2, 346, 162 + tw / 2, 374], 14, fill="#422006", outline="#fbbf24", width=2)
-    centrar(d, 162, 360, titulo[:22], "#fde68a", fuente(15))
+    nombre_mixto(im, 162, 360, titulo[:22], 15, "#fde68a", False)
     if estado:
         d.ellipse([50, 44, 62, 56], fill=estado[1])
         d.text((70, 37), estado[0], fill="#e2e8f0", font=fuente(14, False))
@@ -1565,7 +1592,7 @@ CFG_DEF = {
     "min_apuesta": 10, "max_apuesta": 5000, "cooldown": 2, "casino_activo": True, "tienda_activa": True,
     "pareja": 1.3, "color": "f97316",
     "canales_juego": {}, "juegos_off": [], "recompensas_juego": {}, "precios": {}, "items_off": [],
-    "custom": {}, "evento_mult": 1.0, "evento_hasta": 0, "bloqueados": [], "logros": [],
+    "custom": {}, "evento_mult": 1.0, "evento_hasta": 0, "bloqueados": [], "logros": [], "roles_admin": [], "fuente": "sans",
 }
 
 JUEGOS = ["ajedrez", "domino", "ahorcado", "wordle", "uno", "quien", "solitario", "tresenraya", "conecta4",
@@ -1581,6 +1608,20 @@ ITEMS = {
     "titulo_leyenda": {"n": "🌟 Título «Leyenda de Foxy»", "p": 8000, "d": "El título más raro.", "titulo": "Leyenda de Foxy"},
     "marco_oro": {"n": "🖼️ Marco dorado", "p": 1500, "d": "Tu tarjeta de perfil con borde de oro.", "marco": True},
 }
+
+for _k in arte.MARCOS:
+    ITEMS[f"marco_{_k}"] = {"n": f"🖼️ Marco {_k}", "p": 1200, "d": f"Marco de perfil «{_k}».", "tipo": "marco", "marco": _k}
+for _k in arte.FONDOS:
+    if _k != "defecto":
+        ITEMS[f"fondo_{_k}"] = {"n": f"🌄 Fondo {_k}", "p": 900, "d": f"Fondo de perfil «{_k}».", "tipo": "fondo", "fondo": _k}
+ITEMS.update({
+    "estilo_neon": {"n": "✨ Estilo Neón", "p": 2500, "d": "Fondo y marco neón a juego.", "tipo": "estilo",
+                    "c1": "#0f172a", "c2": "#7e22ce", "c3": "#22d3ee", "c4": "#e879f9"},
+    "estilo_fuego": {"n": "🔥 Estilo Fuego", "p": 2500, "d": "Fondo de brasas con marco de fuego.", "tipo": "estilo",
+                     "c1": "#1c0a00", "c2": "#b91c1c", "c3": "#fef08a", "c4": "#b91c1c"},
+    "estilo_hielo": {"n": "❄️ Estilo Hielo", "p": 2500, "d": "Fondo polar con marco de hielo.", "tipo": "estilo",
+                     "c1": "#082f49", "c2": "#0e7490", "c3": "#e0f2fe", "c4": "#1e3a8a"},
+})
 
 _datos = None
 
@@ -1659,7 +1700,7 @@ def usr(gid, uid):
     u = srv(gid)["u"].setdefault(str(uid), {})
     nuevo = "m" not in u
     for k, v in {"m": cfg(gid)["saldo_inicial"], "xp": 0, "ult": 0, "racha": 0, "inv": {}, "tit": None, "marco": False, "boost": 0,
-                 "jugadas": 0, "ganadas": 0, "casino": 0, "wd": "", "lg": [], "juegos": {}}.items():
+                 "jugadas": 0, "ganadas": 0, "casino": 0, "wd": "", "lg": [], "juegos": {}, "eq": {}}.items():
         u.setdefault(k, v if not isinstance(v, dict) else {})
     return u
 
@@ -1729,6 +1770,52 @@ def revisar_logros(gid, uid):
             u["m"] += l["premio"]
             out.append(f"🏅 Logro **{l['nombre']}** · +{fmt(l['premio'])} {mo(gid)}")
     return "\n".join(out)
+
+
+CATS = {"obj": "consumibles", "servidor": "servidor", "marco": "marcos", "fondo": "fondos", "titulo": "titulos", "estilo": "estilos"}
+
+
+def tipo_de(it):
+    if it.get("rol"):
+        return "servidor"
+    if it.get("tipo"):
+        return it["tipo"]
+    if "titulo" in it:
+        return "titulo"
+    if it.get("marco") is True:
+        return "marco"
+    return "obj"
+
+
+def cosmetico_ok(it):
+    return tipo_de(it) in ("marco", "fondo", "titulo", "estilo")
+
+
+def _marco_de(it):
+    if tipo_de(it) == "estilo":
+        return [it["c3"], it["c4"]]
+    if isinstance(it.get("marco"), str):
+        return it["marco"]
+    if "c1" in it and "c2" in it:
+        return [it["c1"], it["c2"]]
+    return "oro"
+
+
+def _fondo_de(it):
+    if isinstance(it.get("fondo"), str):
+        return it["fondo"]
+    if "c1" in it and "c2" in it:
+        return (it["c1"], it["c2"])
+    return "defecto"
+
+
+def visual(gid, u):
+    """Marco y fondo equipados por la persona (para la tarjeta de perfil)."""
+    eq = u.get("eq", {})
+    mi = info_item(gid, eq["marco"]) if eq.get("marco") else None
+    fi = info_item(gid, eq["fondo"]) if eq.get("fondo") else None
+    marco = _marco_de(mi) if mi else ("oro" if u["marco"] else None)
+    return marco, (_fondo_de(fi) if fi else "defecto")
 
 
 def premio_txt(gid, uid, juego, nivel="normal", base=50):
@@ -1912,7 +1999,7 @@ async def cmd_perfil(inter: discord.Interaction, usuario: Optional[discord.Membe
         return await inter.followup.send(f"{mo(g)} **{fmt(u['m'])}** · Nivel {nivel} · {u['ganadas']} victorias")
     avatar = None
     try:
-        raw = await m.display_avatar.replace(size=256).read()
+        raw = await m.display_avatar.replace(size=512).read()
         avatar = Image.open(io.BytesIO(raw)).convert("RGBA")
     except Exception:
         avatar = None
@@ -1924,9 +2011,11 @@ async def cmd_perfil(inter: discord.Interaction, usuario: Optional[discord.Membe
     est = ESTADOS.get(str(getattr(m, "status", "offline")), ESTADOS["offline"])
     juegos = sorted(u["juegos"].items(), key=lambda kv: -kv[1])
     desde = m.joined_at.strftime("%d/%m/%Y") if getattr(m, "joined_at", None) else "—"
+    arte.ACTUAL = cfg(g).get("fuente", "sans")
+    marco, fondo = visual(g, u)
     p = {"nivel": nivel, "frac": (u["xp"] - base) / max(1, sig - base), "xp_txt": f"{fmt(u['xp'])} / {fmt(sig)}",
          "pos": pos, "wr": round(100 * u["ganadas"] / max(1, u["jugadas"])), "desde": desde,
-         "marco": u.get("marco_eq") or ("oro" if u["marco"] else None), "fondo": u.get("fondo_eq") or "defecto",
+         "marco": marco, "fondo": fondo,
          "titulo": u["tit"], "objetos": sum(u["inv"].values()),
          "top_juegos": [(k.capitalize(), v) for k, v in juegos]}
     img = arte.perfil(m.display_name, u, p, avatar, rol, nm(g), est)
@@ -1942,7 +2031,7 @@ async def cmd_logros(inter: discord.Interaction):
     g = inter.guild_id
     lista = cfg(g)["logros"]
     if not lista:
-        return await inter.response.send_message("Este servidor aún no tiene logros. Un administrador los crea con `/foxy-config logro-crear`.", ephemeral=True)
+        return await inter.response.send_message("Este servidor aún no tiene logros. Un administrador los crea con `/foxy-admin logro-crear`.", ephemeral=True)
     u = usr(g, inter.user.id)
     filas = [f"{'✅' if l['id'] in u['lg'] else '🔒'} **{l['nombre']}** · {describir_logro(l)} · premio {fmt(l['premio'])} {mo(g)}" for l in lista]
     hechos = sum(1 for l in lista if l["id"] in u["lg"])
@@ -1951,11 +2040,15 @@ async def cmd_logros(inter: discord.Interaction):
 
 
 # ------------------------------------------------------------------ tienda e inventario
+CAT_OPC = [app_commands.Choice(name=n, value=v) for n, v in [("Consumibles", "consumibles"), ("Marcos", "marcos"), ("Fondos", "fondos"),
+                                                              ("Títulos", "titulos"), ("Estilos completos", "estilos"), ("Del servidor (roles)", "servidor")]]
+
+
 class SelectTienda(discord.ui.Select):
-    def __init__(self, gid):
-        its = todos_items(gid)
-        super().__init__(placeholder="Elige qué comprar", options=[
-            discord.SelectOption(label=f"{v['n'][:60]} · {fmt(v['p'])}", value=k, description=v["d"][:100]) for k, v in list(its.items())[:25]])
+    def __init__(self, gid, cat="consumibles"):
+        its = [(k, v) for k, v in todos_items(gid).items() if CATS.get(tipo_de(v)) == cat][:25]
+        opts = [discord.SelectOption(label=f"{v['n'][:70]} · {fmt(v['p'])}", value=k, description=v["d"][:100]) for k, v in its]
+        super().__init__(placeholder="Elige qué comprar", options=opts or [discord.SelectOption(label="Nada aquí todavía", value="_")])
 
     async def callback(self, inter):
         gid, k = inter.guild_id, self.values[0]
@@ -1963,9 +2056,12 @@ class SelectTienda(discord.ui.Select):
         if not it:
             return await inter.response.send_message("Ese objeto ya no está a la venta.", ephemeral=True)
         u = usr(gid, inter.user.id)
+        t = tipo_de(it)
         rol = inter.guild.get_role(it["rol"]) if it.get("rol") and inter.guild else None
-        if ("titulo" in it and u["inv"].get(k)) or ("marco" in it and u["marco"]) or (rol and rol in getattr(inter.user, "roles", [])):
-            return await inter.response.send_message("Ya tienes eso.", ephemeral=True)
+        ya = (t in ("titulo", "marco", "fondo", "estilo") and u["inv"].get(k)) or (it.get("marco") is True and u["marco"]) \
+            or (rol is not None and rol in getattr(inter.user, "roles", []))
+        if ya:
+            return await inter.response.send_message("Ya tienes eso. Úsalo con `/equipar`.", ephemeral=True)
         if u["m"] < it["p"]:
             return await inter.response.send_message(f"Te faltan **{fmt(it['p'] - u['m'])}** {mo(gid)}.", ephemeral=True)
         if it.get("rol") and rol is None:
@@ -1974,30 +2070,68 @@ class SelectTienda(discord.ui.Select):
             try:
                 await inter.user.add_roles(rol, reason="Compra en la tienda de Foxy")
             except Exception:
-                return await inter.response.send_message("No pude darte el rol (revisa que mi rol esté por encima). No se cobró nada.", ephemeral=True)
+                return await inter.response.send_message("No pude darte el rol (revisa que el rol de Foxy esté por encima). No se cobró nada.", ephemeral=True)
         u["m"] -= it["p"]
-        if "marco" in it:
+        if it.get("marco") is True:
             u["marco"] = True
         elif not rol:
             u["inv"][k] = u["inv"].get(k, 0) + 1
         guardar()
-        await inter.response.send_message(f"✅ Compraste **{it['n']}**" + (f" y recibiste el rol {rol.mention}" if rol else "")
-                                          + f". Te quedan **{fmt(u['m'])}** {mo(gid)}. Mira `/inventario`.", ephemeral=True,
+        await inter.response.send_message(f"✅ Compraste **{it['n']}**" + (f" y recibiste {rol.mention}" if rol else "")
+                                          + f". Te quedan **{fmt(u['m'])}** {mo(gid)}.", ephemeral=True,
                                           allowed_mentions=discord.AllowedMentions.none())
 
 
-@app_commands.command(name="tienda", description="Gasta tus monedas en objetos, títulos, roles y mejoras")
+@app_commands.command(name="tienda", description="Compra marcos, fondos, títulos, estilos, objetos y roles")
 @app_commands.guild_only()
-async def cmd_tienda(inter: discord.Interaction):
+@app_commands.choices(categoria=CAT_OPC)
+async def cmd_tienda(inter: discord.Interaction, categoria: Optional[app_commands.Choice[str]] = None):
     if not await canal_ok(inter, "tienda"):
         return
     gid = inter.guild_id
-    its = todos_items(gid)
-    filas = "\n".join(f"{v['n']} — **{fmt(v['p'])}** {mo(gid)}\n_{v['d']}_" for v in its.values()) or "La tienda está vacía."
+    cat = categoria.value if categoria else "consumibles"
+    its = [v for v in todos_items(gid).values() if CATS.get(tipo_de(v)) == cat]
+    filas = "\n".join(f"{v['n']} — **{fmt(v['p'])}** {mo(gid)}\n_{v['d']}_" for v in its) or "Nada en esta categoría todavía."
     v = discord.ui.View(timeout=300)
-    if its:
-        v.add_item(SelectTienda(gid))
-    await inter.response.send_message(embed=_emb("🛒 Tienda de Foxy", filas + f"\n\nTienes **{fmt(saldo(gid, inter.user.id))}** {mo(gid)}", color(gid)), view=v)
+    v.add_item(SelectTienda(gid, cat))
+    await inter.response.send_message(embed=_emb(f"🛒 Tienda · {categoria.name if categoria else 'Consumibles'}",
+                                                 filas[:3500] + f"\n\nTienes **{fmt(saldo(gid, inter.user.id))}** {mo(gid)}", color(gid)), view=v)
+
+
+async def _auto_equipables(inter, actual):
+    gid = inter.guild_id
+    u = usr(gid, inter.user.id)
+    ks = [k for k, n in u["inv"].items() if n > 0] + (["marco_oro"] if u["marco"] else [])
+    out = []
+    for k in ks:
+        it = info_item(gid, k)
+        if it and cosmetico_ok(it) and actual.lower() in it["n"].lower():
+            out.append(app_commands.Choice(name=it["n"][:100], value=k))
+    return out[:25]
+
+
+@app_commands.command(name="equipar", description="Pon en tu perfil un marco, fondo, título o estilo que ya tengas")
+@app_commands.guild_only()
+@app_commands.describe(objeto="Lo que quieres equipar")
+async def cmd_equipar(inter: discord.Interaction, objeto: str):
+    gid = inter.guild_id
+    u = usr(gid, inter.user.id)
+    it = info_item(gid, objeto)
+    tiene = u["inv"].get(objeto, 0) > 0 or (objeto == "marco_oro" and u["marco"])
+    if not it or not tiene or not cosmetico_ok(it):
+        return await inter.response.send_message("No tienes ese objeto o no se puede equipar.", ephemeral=True)
+    t = tipo_de(it)
+    if t == "titulo":
+        u["tit"] = it["titulo"]
+    elif t == "estilo":
+        u["eq"]["marco"] = u["eq"]["fondo"] = objeto
+    else:
+        u["eq"][t] = objeto
+    guardar()
+    await inter.response.send_message(f"✅ Equipado: **{it['n']}**. Mira tu `/perfil`.", ephemeral=True)
+
+
+cmd_equipar.autocomplete("objeto")(_auto_equipables)
 
 
 @app_commands.command(name="inventario", description="Mira lo que has comprado")
@@ -2293,11 +2427,12 @@ async def casino_info(inter: discord.Interaction):
 
 
 def grupos():
-    return [cmd_balance, cmd_diario, cmd_perfil, cmd_ranking, cmd_dar, cmd_tienda, cmd_inventario, cmd_usar, casino, cmd_logros]
+    return [cmd_balance, cmd_diario, cmd_perfil, cmd_ranking, cmd_dar, cmd_tienda, cmd_inventario, cmd_usar, casino, cmd_logros, cmd_equipar]
 ''',
     'admin': r'''"""Foxy Bot — administración completa del servidor, publicidad y herramientas del dueño."""
 import io
 import json
+import re
 import random
 import time
 from typing import Optional
@@ -2341,14 +2476,19 @@ AJUSTES = {
     "pareja": ("float", "Pago de la tragaperras con dos símbolos iguales", 0.0, 5.0),
 }
 
-grupo = app_commands.Group(name="foxy-config", description="Configura economía, juegos, tienda y casino",
-                           default_permissions=discord.Permissions(manage_guild=True), guild_only=True)
+grupo = app_commands.Group(name="foxy-admin", description="Configura economía, juegos, tienda y casino",
+                           guild_only=True)
 
 
 async def admin_ok(inter):
-    if inter.permissions.manage_guild or inter.permissions.administrator:
+    p = inter.permissions
+    if p.manage_guild or p.administrator:
         return True
-    await inter.response.send_message("Necesitas el permiso **Gestionar servidor**.", ephemeral=True)
+    roles = {r.id for r in getattr(inter.user, "roles", [])}
+    if roles & set(eco.cfg(inter.guild_id)["roles_admin"]):
+        return True
+    await inter.response.send_message("Necesitas **Gestionar servidor** o un rol de administrador de Foxy "
+                                      "(lo asigna el dueño con `/foxy-owner-config admin-rol`).", ephemeral=True)
     return False
 
 
@@ -2460,7 +2600,7 @@ async def cfg_ajustar_auto(inter: discord.Interaction, actual: str):
     return [app_commands.Choice(name=f"{k} — {d[1]}"[:100], value=k) for k, d in AJUSTES.items() if a in k or a in d[1].lower()][:25]
 
 
-@grupo.command(name="ver", description="Muestra toda la configuración actual")
+@grupo.command(name="config", description="Muestra toda la configuración actual")
 async def cfg_ver(inter: discord.Interaction):
     if not await admin_ok(inter):
         return
@@ -2615,22 +2755,71 @@ async def cfg_evento(inter: discord.Interaction, multiplicador: app_commands.Ran
         await eco.anunciar(inter.client, inter.guild_id, f"🎉 **¡Evento de Foxy!** Las recompensas de los juegos valen **x{multiplicador}** durante {minutos} minutos. ¡A jugar! `/juegos lista`")
 
 
-@grupo.command(name="tienda-crear", description="Crea un objeto de tienda propio (puede dar un rol)")
-@app_commands.describe(nombre="Nombre con emoji, ej. 🎖️ VIP", precio="Precio en monedas", descripcion="Qué es", rol="Rol que se entrega al comprarlo (opcional)")
-async def cfg_tienda_crear(inter: discord.Interaction, nombre: str, precio: app_commands.Range[int, 1, 100_000_000], descripcion: str,
+TIPO_ITEM = [app_commands.Choice(name=n, value=v) for n, v in [
+    ("Objeto", "obj"), ("Marco de perfil", "marco"), ("Fondo de perfil", "fondo"), ("Título", "titulo"), ("Estilo (fondo + marco)", "estilo")]]
+
+
+def _hex(v):
+    if v is None:
+        return None
+    v = v.strip().lstrip("#")
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", v):
+        raise ValueError
+    return "#" + v.lower()
+
+
+@grupo.command(name="tienda-crear", description="Crea marcos, fondos, títulos, estilos, objetos o roles para la tienda")
+@app_commands.choices(tipo=TIPO_ITEM)
+@app_commands.describe(nombre="Nombre (puede llevar emoji)", precio="Precio", descripcion="Qué es", tipo="Tipo de objeto",
+                       texto_titulo="Solo título: el texto que aparece", c1="Color 1 (hex, ej. #f97316)", c2="Color 2 (hex)",
+                       c3="Solo estilo: color 3 del marco", c4="Solo estilo: color 4 del marco", rol="Rol que se entrega (opcional)")
+async def cfg_tienda_crear(inter: discord.Interaction, nombre: str, precio: app_commands.Range[int, 1, 100000000], descripcion: str,
+                           tipo: Optional[app_commands.Choice[str]] = None, texto_titulo: Optional[str] = None,
+                           c1: Optional[str] = None, c2: Optional[str] = None, c3: Optional[str] = None, c4: Optional[str] = None,
                            rol: Optional[discord.Role] = None):
     if not await admin_ok(inter):
         return
+    t = tipo.value if tipo else "obj"
+    try:
+        c1_, c2_, c3_, c4_ = (_hex(x) for x in (c1, c2, c3, c4))
+    except ValueError:
+        return await inter.response.send_message("Los colores van en hex, por ejemplo `#f97316`.", ephemeral=True)
+    err = None
+    if t in ("marco", "fondo") and not (c1_ and c2_):
+        err = "Este tipo necesita **c1** y **c2**."
+    elif t == "estilo" and not (c1_ and c2_ and c3_ and c4_):
+        err = "El estilo necesita **c1, c2, c3 y c4**."
+    elif t == "titulo" and not texto_titulo:
+        err = "Escribe el texto del título en **texto_titulo**."
+    elif rol and (rol.is_default() or rol.managed):
+        err = "Ese rol no se puede entregar desde la tienda."
+    if err:
+        return await inter.response.send_message(err, ephemeral=True)
     c = eco.cfg(inter.guild_id)
-    if len(c["custom"]) >= 15:
-        return await inter.response.send_message("Máximo 15 objetos propios. Borra alguno con `/foxy-config tienda-borrar`.", ephemeral=True)
-    if rol and (rol.is_default() or rol.managed):
-        return await inter.response.send_message("Ese rol no se puede entregar desde la tienda.", ephemeral=True)
-    k = f"c{int(time.time())}{random.randint(0, 99)}"
-    c["custom"][k] = {"n": nombre[:80], "p": precio, "d": descripcion[:100], "rol": rol.id if rol else None}
+    if len(c["custom"]) >= 40:
+        return await inter.response.send_message("Máximo 40 objetos propios. Borra alguno con `/foxy-admin tienda-borrar`.", ephemeral=True)
+    k = f"c{int(time.time() * 1000)}{random.randint(0, 999)}"
+    it = {"n": nombre[:80], "p": precio, "d": descripcion[:100], "tipo": t, "rol": rol.id if rol else None}
+    if t == "titulo":
+        it["titulo"] = texto_titulo[:30]
+    for key, val in (("c1", c1_), ("c2", c2_), ("c3", c3_), ("c4", c4_)):
+        if val:
+            it[key] = val
+    c["custom"][k] = it
     eco.guardar()
-    await inter.response.send_message(f"✅ Creado **{nombre}** por {_num(precio)}" + (f" (da el rol {rol.mention})" if rol else "") + ".", ephemeral=True)
-    await eco.log_admin(inter, f"creó el objeto {nombre} ({_num(precio)})")
+    await inter.response.send_message(f"✅ Creado **{it['n']}** por {_num(precio)} en la categoría de su tipo.", ephemeral=True)
+    await eco.log_admin(inter, f"creó {it['n']} ({t}) por {_num(precio)}")
+
+
+@grupo.command(name="fuente", description="Tipo de letra de las imágenes (perfil, tienda, juegos)")
+@app_commands.choices(letra=[app_commands.Choice(name="Sans (moderna)", value="sans"), app_commands.Choice(name="Serif (clásica)", value="serif"),
+                             app_commands.Choice(name="Mono (estilo código)", value="mono")])
+async def cfg_fuente(inter: discord.Interaction, letra: app_commands.Choice[str]):
+    if not await admin_ok(inter):
+        return
+    eco.cfg(inter.guild_id)["fuente"] = letra.value
+    eco.guardar()
+    await inter.response.send_message(f"✅ Letra: **{letra.name}**.", ephemeral=True)
 
 
 async def _auto_propios(inter, actual):
@@ -2807,7 +2996,7 @@ async def cmd_invitar(inter: discord.Interaction):
 async def cmd_soporte(inter: discord.Interaction):
     g = eco.glob()
     txt = ("Usa `/foxy ayuda` para ver cómo se juega y `/juegos lista` para todos los juegos.\n"
-           "Los administradores configuran todo con `/foxy-config`.")
+           "Los administradores configuran todo con `/foxy-admin`.")
     if g["soporte"]:
         txt += f"\n\n💬 Soporte: {g['soporte']}"
     await inter.response.send_message(embed=discord.Embed(title="🛟 Soporte de Foxy", description=txt, color=eco.NARANJA), view=vista_invitar(inter.client), ephemeral=True)
@@ -2817,7 +3006,7 @@ async def cmd_soporte(inter: discord.Interaction):
 async def cmd_novedades(inter: discord.Interaction):
     g = eco.glob()
     txt = g["novedades"] or ("• 12 juegos nuevos con 3 dificultades\n• UNO con bots y revancha\n• Economía, tienda con roles y casino\n"
-                             "• Panel de administración completo: `/foxy-config`")
+                             "• Panel de administración completo: `/foxy-admin`")
     await inter.response.send_message(embed=discord.Embed(title="🆕 Novedades", description=txt, color=eco.NARANJA))
 
 
@@ -2832,7 +3021,7 @@ async def cmd_estadisticas(inter: discord.Interaction):
 
 
 # ------------------------------------------------------------------ dueño del bot
-dueno = app_commands.Group(name="foxy-dueno", description="Solo para el dueño del bot: enlaces, novedades y estados",
+dueno = app_commands.Group(name="foxy-owner-config", description="Solo para el dueño del bot: enlaces, novedades y estados",
                            default_permissions=discord.Permissions(administrator=True))
 
 
@@ -2891,8 +3080,8 @@ async def bienvenida(client, guild):
         return
     e = discord.Embed(title="🦊 ¡Gracias por invitar a Foxy Bot!", color=eco.NARANJA, description=(
         "**Empezar:** `/juegos lista` · `/diario` · `/foxy ayuda`\n"
-        "**Administradores:** `/foxy-config ver` muestra todo lo que puedes editar: canales, juegos, tienda con roles, "
-        "recompensas, casino y eventos.\n**Tip:** elige los canales con `/foxy-config canal`."))
+        "**Administradores:** `/foxy-admin ver` muestra todo lo que puedes editar: canales, juegos, tienda con roles, "
+        "recompensas, casino y eventos.\n**Tip:** elige los canales con `/foxy-admin canal`."))
     kw = {"embed": e}
     if Image:
         e.set_image(url="attachment://foxy.png")
@@ -2921,7 +3110,7 @@ async def cfg_logro_crear(inter: discord.Interaction, nombre: str, tipo: app_com
         return await inter.response.send_message("Elige el juego en el campo «juego».", ephemeral=True)
     lista = eco.cfg(inter.guild_id)["logros"]
     if len(lista) >= 30:
-        return await inter.response.send_message("Máximo 30 logros. Borra alguno con `/foxy-config logro-borrar`.", ephemeral=True)
+        return await inter.response.send_message("Máximo 30 logros. Borra alguno con `/foxy-admin logro-borrar`.", ephemeral=True)
     lid = f"l{int(time.time() * 1000)}{random.randint(0, 999)}"
     lista.append({"id": lid, "nombre": nombre[:40], "tipo": tipo.value, "meta": meta, "premio": premio,
                   "juego": juego.value if juego else None})
@@ -2951,6 +3140,46 @@ async def cfg_logro_borrar(inter: discord.Interaction, logro: str):
 
 
 cfg_logro_borrar.autocomplete("logro")(_auto_logros)
+
+
+async def _ids_dueno(client):
+    app = await client.application_info()
+    return {app.owner.id} | ({m.id for m in app.team.members} if app.team else set())
+
+
+async def owner_ok(inter):
+    if inter.guild is not None and inter.guild.owner_id == inter.user.id:
+        return True
+    if inter.user.id in await _ids_dueno(inter.client):
+        return True
+    await inter.response.send_message("Solo el dueño del servidor o del bot puede usar esto.", ephemeral=True)
+    return False
+
+
+@dueno.command(name="admin-rol", description="Da o quita a un rol el permiso de usar /foxy-admin")
+@app_commands.choices(accion=[app_commands.Choice(name="Dar permiso", value="dar"), app_commands.Choice(name="Quitar permiso", value="quitar")])
+async def dueno_admin_rol(inter: discord.Interaction, rol: discord.Role, accion: app_commands.Choice[str]):
+    if not await owner_ok(inter):
+        return
+    lista = eco.cfg(inter.guild_id)["roles_admin"]
+    if accion.value == "dar" and rol.id not in lista:
+        lista.append(rol.id)
+    elif accion.value == "quitar" and rol.id in lista:
+        lista.remove(rol.id)
+    eco.guardar()
+    txt = "ahora puede" if accion.value == "dar" else "ya no puede"
+    await inter.response.send_message(f"✅ {rol.mention} {txt} usar `/foxy-admin`.", ephemeral=True,
+                                      allowed_mentions=discord.AllowedMentions.none())
+
+
+@dueno.command(name="ver-roles", description="Roles que pueden usar /foxy-admin en este servidor")
+async def dueno_ver_roles(inter: discord.Interaction):
+    if not await owner_ok(inter):
+        return
+    ids = eco.cfg(inter.guild_id)["roles_admin"]
+    txt = " ".join(f"<@&{i}>" for i in ids) or "Ninguno: solo quien tiene Gestionar servidor."
+    await inter.response.send_message(f"🛡️ Roles con permiso de administrador de Foxy:\n{txt}", ephemeral=True,
+                                      allowed_mentions=discord.AllowedMentions.none())
 
 
 def grupos():
@@ -7719,7 +7948,7 @@ async def on_guild_join(guild):
 
 @tasks.loop(minutes=3)
 async def rotar_estado():
-    """El estado del bot rota entre frases de publicidad (editables con /foxy-dueno estados)."""
+    """El estado del bot rota entre frases de publicidad (editables con /foxy-owner-config estados)."""
     frases = admin.estados() + [f"en {len(bot.guilds)} servidores"]
     rotar_estado.i = getattr(rotar_estado, "i", -1) + 1
     try:
@@ -7748,7 +7977,7 @@ async def cmd_foxy_ayuda(inter: discord.Interaction):
         "🔤 **Ahorcado** · `/ahorcado ayuda`, `/ahorcado jugar`\n"
         "🎮 **12 juegos más** (Wordle, UNO con bots, Solitario, Conecta 4…) · `/juegos lista`\n"
         "💰 **Economía**: ganas 🦊 Foxcoins jugando · `/diario` `/balance` `/tienda` `/casino` `/ranking`\n"
-        "⚙️ **Administradores**: `/foxy-config` edita canales, juegos, recompensas, tienda con roles, casino y eventos\n\n"
+        "⚙️ **Administradores**: `/foxy-admin` edita canales, juegos, recompensas, tienda con roles, casino y eventos\n\n"
         "Cada juego se configura con su comando `-config` (requiere Gestionar servidor).\n"
         "Más información: `/foxy info`",
         ephemeral=True)
