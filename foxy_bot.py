@@ -1232,8 +1232,8 @@ PIPS = {2: [(.5, _Y0), (.5, _Y1)], 3: [(.5, _Y0), (.5, .5), (.5, _Y1)], 4: [(_X0
         5: [(_X0, _Y0), (_X1, _Y0), (.5, .5), (_X0, _Y1), (_X1, _Y1)], 6: [(_X0, _Y0), (_X1, _Y0), (_X0, .5), (_X1, .5), (_X0, _Y1), (_X1, _Y1)],
         7: [(_X0, _Y0), (_X1, _Y0), (.5, .4), (_X0, .5), (_X1, .5), (_X0, _Y1), (_X1, _Y1)],
         8: [(_X0, _Y0), (_X1, _Y0), (.5, .4), (_X0, .5), (_X1, .5), (.5, .6), (_X0, _Y1), (_X1, _Y1)],
-        9: [(_X0, _Y0), (_X1, _Y0), (_X0, .43), (_X1, .43), (.5, .5), (_X0, .57), (_X1, .57), (_X0, _Y1), (_X1, _Y1)],
-        10: [(_X0, _Y0), (_X1, _Y0), (.5, .36), (_X0, .43), (_X1, .43), (_X0, .57), (_X1, .57), (.5, .64), (_X0, _Y1), (_X1, _Y1)]}
+        9: [(_X0, .2), (_X1, .2), (_X0, .4), (_X1, .4), (.5, .5), (_X0, .6), (_X1, .6), (_X0, .8), (_X1, .8)],
+        10: [(_X0, .18), (_X1, .18), (_X0, .34), (_X1, .34), (_X0, .5), (_X1, .5), (_X0, .66), (_X1, .66), (_X0, .82), (_X1, .82)]}
 RANGOS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 
 
@@ -3476,6 +3476,217 @@ async def dueno_ver_roles(inter: discord.Interaction):
 def grupos():
     return [grupo, cmd_invitar, cmd_soporte, cmd_novedades, cmd_estadisticas, dueno]
 ''',
+    'decorar': r'''"""Foxy Bot — decorar canales: cambia el nombre de los canales que ya existen con estilos y temporadas."""
+import asyncio
+from typing import Optional
+
+import discord
+from discord import app_commands
+
+import admin
+import economia as eco
+
+TIPOS_CANAL = tuple(getattr(discord, n) for n in ("TextChannel", "VoiceChannel") if hasattr(discord, n))
+
+
+# ---------------------------------------------------------------- alfabetos decorativos (Unicode)
+def _alfa(texto, up, lo, dig=None, excepciones=None):
+    """Traslada letras y números a otro alfabeto de Unicode; lo que no cambia se queda igual."""
+    exc = excepciones or {}
+    out = []
+    for ch in texto:
+        if ch in exc:
+            out.append(exc[ch])
+        elif "A" <= ch <= "Z":
+            out.append(chr(up + ord(ch) - 65))
+        elif "a" <= ch <= "z":
+            out.append(chr(lo + ord(ch) - 97))
+        elif dig and "0" <= ch <= "9":
+            out.append(chr(dig + ord(ch) - 48))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def negrita(t):
+    return _alfa(t, 0x1D400, 0x1D41A, 0x1D7CE)
+
+
+def cursiva(t):
+    return _alfa(t, 0x1D434, 0x1D44E, None, {"h": "ℎ"})
+
+
+def elegante(t):
+    return _alfa(t, 0x1D504, 0x1D51E, None, {"C": "ℭ", "H": "ℌ", "I": "ℑ", "R": "ℜ", "Z": "ℨ"})
+
+
+def doble(t):
+    return _alfa(t, 0x1D538, 0x1D552, 0x1D7D8, {"C": "ℂ", "H": "ℍ", "N": "ℕ", "P": "ℙ", "Q": "ℚ", "R": "ℝ", "Z": "ℤ"})
+
+
+def mono(t):
+    return _alfa(t, 0x1D670, 0x1D68A, 0x1D7F6)
+
+
+def fullwidth(t):
+    out = []
+    for ch in t:
+        if ch == " ":
+            out.append("\u3000")
+        elif "!" <= ch <= "~":
+            out.append(chr(ord(ch) - 0x21 + 0xFF01))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def circulos(t):
+    out = []
+    for ch in t:
+        if "A" <= ch <= "Z":
+            out.append(chr(0x24B6 + ord(ch) - 65))
+        elif "a" <= ch <= "z":
+            out.append(chr(0x24D0 + ord(ch) - 97))
+        elif "1" <= ch <= "9":
+            out.append(chr(0x2460 + ord(ch) - 49))
+        elif ch == "0":
+            out.append("⓪")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+PEQUENAS = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘqʀꜱᴛᴜᴠᴡxyᴢ"))
+
+
+def pequenas(t):
+    return "".join(PEQUENAS.get(ch.lower(), ch) for ch in t)
+
+
+def tachado(t):
+    return "".join(ch + "\u0336" if ch != " " else ch for ch in t)
+
+
+ADORNOS_NAVIDAD = ["🎁", "⛄", "🔔", "🌟", "❄️", "🎄"]
+
+
+# ---------------------------------------------------------------- estilos y temporadas
+# clave: (nombre que se muestra, función(nombre_base, índice) -> nombre nuevo)
+TEMAS = {
+    "japones": ("🇯🇵 Japonés", lambda b, i: f"ネ・{mono(b)}"),
+    "japones2": ("🏯 Japonés con brackets", lambda b, i: f"『{mono(b)}』"),
+    "negrita": ("𝐍𝐞𝐠𝐫𝐢𝐭𝐚", lambda b, i: negrita(b)),
+    "cursiva": ("𝐶𝓊𝓇𝓈𝒾𝓋𝒶", lambda b, i: f"✦ {cursiva(b)} ✦"),
+    "elegante": ("𝔈𝔩𝔢𝔤𝔞𝔫𝔱𝔢", lambda b, i: f"❧ {elegante(b)}"),
+    "doble": ("𝔻𝕠𝕓𝕝𝕖", lambda b, i: f"⟪ {doble(b)} ⟫"),
+    "circulos": ("ⓒⓘⓡⓒⓤⓛⓞⓢ", lambda b, i: circulos(b)),
+    "pequenas": ("ᴘᴇqᴜᴇñᴀꜱ ᴍᴀʏúꜱᴄᴜʟᴀꜱ", lambda b, i: f"ꕥ {pequenas(b)} ꕥ"),
+    "neon": ("Ｎｅóｎ", lambda b, i: f"✦ {fullwidth(b)} ✦"),
+    "tachado": ("T̶a̶c̶h̶a̶d̶o̶", lambda b, i: tachado(b)),
+    "cyberpunk": ("⟦ Cyberpunk ⟧", lambda b, i: f"⟦ {mono(b)} ⟧"),
+    "romano": ("⚜ Romano", lambda b, i: f"⚜ {negrita(b)} ⚜"),
+    "navidad": ("🎄 Navidad", lambda b, i: f"{ADORNOS_NAVIDAD[i % len(ADORNOS_NAVIDAD)]} {negrita(b)} {ADORNOS_NAVIDAD[(i + 3) % len(ADORNOS_NAVIDAD)]}"),
+    "halloween": ("🎃 Halloween", lambda b, i: f"🎃 {elegante(b)} 🦇"),
+    "san_valentin": ("💘 San Valentín", lambda b, i: f"💖 {cursiva(b)} 💌"),
+    "amistad": ("🤝 Día de la amistad", lambda b, i: f"🤝 {doble(b)} ✨"),
+    "verano": ("☀️ Verano", lambda b, i: f"☀️ {circulos(b)} 🌴"),
+    "otono": ("🍂 Otoño", lambda b, i: f"🍂 {cursiva(b)} 🍁"),
+    "primavera": ("🌸 Primavera", lambda b, i: f"🌸 {pequenas(b)} 🌷"),
+    "gaming": ("🎮 Gaming", lambda b, i: f"🎮 {negrita(b)} 🕹️"),
+}
+ESTILO_OPC = [app_commands.Choice(name="Original (restaurar nombres)", value="original")] + \
+    [app_commands.Choice(name=n, value=k) for k, (n, _) in TEMAS.items()]
+
+
+def nombre_nuevo(base, estilo, i):
+    if estilo == "original":
+        return base
+    return TEMAS[estilo][1](base, i)[:100]
+
+
+def _canales(guild):
+    cs = [c for c in guild.channels if isinstance(c, TIPOS_CANAL)]
+    return sorted(cs, key=lambda c: (c.category_id or 0, c.position))
+
+
+# ---------------------------------------------------------------- comandos
+@app_commands.command(name="decorar-canales", description="Cambia el nombre de los canales con un estilo o temporada (no crea canales)")
+@app_commands.guild_only()
+@app_commands.describe(estilo="Estilo o temporada", cuantos="Cuántos canales decorar (vacío = todos)")
+@app_commands.choices(estilo=ESTILO_OPC)
+async def cmd_decorar(inter: discord.Interaction, estilo: app_commands.Choice[str],
+                      cuantos: Optional[app_commands.Range[int, 1, 500]] = None):
+    if not await admin.admin_ok(inter):
+        return
+    canales = _canales(inter.guild)[:cuantos] if cuantos else _canales(inter.guild)
+    if not canales:
+        return await inter.response.send_message("No hay canales de texto o voz para decorar.", ephemeral=True)
+    await inter.response.defer(ephemeral=True)
+    orig = eco.cfg(inter.guild_id).setdefault("canales_orig", {})
+    for c in canales:
+        orig.setdefault(str(c.id), c.name)
+    ok, fallos, sin_permiso = 0, 0, False
+    for i, c in enumerate(canales):
+        nuevo = nombre_nuevo(orig[str(c.id)], estilo.value, i)
+        if nuevo == c.name:
+            continue
+        try:
+            await c.edit(name=nuevo, reason=f"Decoración de Foxy: {estilo.name}")
+            ok += 1
+        except discord.Forbidden:
+            sin_permiso = True
+            break
+        except discord.HTTPException:
+            fallos += 1
+        await asyncio.sleep(0.8)
+    eco.guardar()
+    aviso = "\n⚠️ Me falta el permiso **Gestionar canales**. Dáselo al rol de Foxy." if sin_permiso else ""
+    await inter.followup.send(f"✅ **{ok}** canales decorados con **{estilo.name}**. Fallaron {fallos}.{aviso}\n"
+                              "Discord limita los cambios de nombre: si decoras muchos, algunos tardan unos minutos.", ephemeral=True)
+    await eco.log_admin(inter, f"decoró {ok} canales con {estilo.name}")
+
+
+@app_commands.command(name="decorar-canales-restaurar", description="Vuelve a poner los nombres originales de los canales decorados")
+@app_commands.guild_only()
+async def cmd_restaurar(inter: discord.Interaction):
+    if not await admin.admin_ok(inter):
+        return
+    orig = eco.cfg(inter.guild_id).get("canales_orig", {})
+    if not orig:
+        return await inter.response.send_message("No hay nombres originales guardados.", ephemeral=True)
+    await inter.response.defer(ephemeral=True)
+    ok = 0
+    for c in _canales(inter.guild):
+        if str(c.id) in orig and orig[str(c.id)] != c.name:
+            try:
+                await c.edit(name=orig[str(c.id)], reason="Restaurar nombres originales (Foxy)")
+                ok += 1
+            except discord.HTTPException:
+                pass
+            await asyncio.sleep(0.8)
+    eco.cfg(inter.guild_id)["canales_orig"] = {}
+    eco.guardar()
+    await inter.followup.send(f"♻️ **{ok}** canales volvieron a su nombre original.", ephemeral=True)
+
+
+@app_commands.command(name="decorar-canales-previa", description="Mira todos los estilos aplicados a un nombre de ejemplo")
+@app_commands.guild_only()
+@app_commands.describe(nombre="Nombre de ejemplo (por defecto: chat-staff)")
+async def cmd_previa_canales(inter: discord.Interaction, nombre: Optional[str] = None):
+    if not await admin.admin_ok(inter):
+        return
+    base = (nombre or "chat-staff")[:40]
+    lineas = [f"**{etiqueta}**\n{fn(base, 1)}" for _, (etiqueta, fn) in TEMAS.items()]
+    texto = "\n".join(lineas)
+    partes = [texto[i:i + 3900] for i in range(0, len(texto), 3900)]
+    await inter.response.send_message(embed=discord.Embed(title=f"🎨 Estilos para «{base}»", description=partes[0], color=eco.NARANJA), ephemeral=True)
+    for p in partes[1:]:
+        await inter.followup.send(p, ephemeral=True)
+
+
+def grupos():
+    return [cmd_decorar, cmd_restaurar, cmd_previa_canales]
+''',
     'retos': r'''"""Foxy Bot — retos asíncronos: tres en raya por turnos, sin límite de tiempo."""
 import random
 import time
@@ -5453,6 +5664,7 @@ except Exception:  # sin Pillow se usa texto
     Image = ImageDraw = ImageFont = None
 
 NARANJA = discord.Color.orange()
+import arte
 import economia
 
 
@@ -6435,16 +6647,23 @@ def bj_blando(cartas):
 
 
 def bj_imagen(yo, casa, ocultar):
-    w = 90 + max(len(yo), len(casa)) * 62
-    im = Image.new("RGB", (w, 250), "#14532d")
+    """Tapete de blackjack con cartas de póker, marco dorado y totales."""
+    n = max(len(yo), len(casa), 2)
+    w, h = 60 + n * 84, 330
+    im = arte.grad3(w, h, ["#0b5d3b", "#064e3b", "#022c22"]).convert("RGBA")
     d = ImageDraw.Draw(im)
-    d.text((10, 6), f"Casa {'?' if ocultar else bj_valor(casa)}", fill="#d1fae5", font=fuente(18))
-    d.text((10, 128), f"Tú {bj_valor(yo)}", fill="#d1fae5", font=fuente(18))
+    for x in range(0, w, 36):                                    # textura del tapete
+        d.line([x, 0, x + h // 3, h], fill=(255, 255, 255, 10), width=2)
+    d.rounded_rectangle([6, 6, w - 6, h - 6], 26, outline="#fbbf24", width=5)
+    d.rounded_rectangle([18, 18, w - 18, h - 18], 20, outline=(251, 191, 36, 90), width=2)
+    total_casa = "?" if ocultar else str(bj_valor(casa))
+    arte.texto_mixto(im, 26, 16, f"CASA  {total_casa}", 22, "#fde68a", True)
+    arte.texto_mixto(im, 26, 168, f"TÚ  {bj_valor(yo)}", 22, "#fde68a", True)
     for k, c in enumerate(casa):
-        carta_dibujo(d, 10 + k * 62, 30, c, boca=not (ocultar and k == 1))
+        arte.carta(im, 26 + k * 84, 48, c, 74, 104, boca=not (ocultar and k == 1))
     for k, c in enumerate(yo):
-        carta_dibujo(d, 10 + k * 62, 152, c)
-    return im
+        arte.carta(im, 26 + k * 84, 200, c, 74, 104)
+    return im.convert("RGB")
 
 
 BJ_TXT = {"normal": "La casa se planta en 17", "dificil": "La casa pide con 17 blando", "extremo": "La casa llega a 18 y el empate la favorece"}
@@ -7621,6 +7840,7 @@ for _n, _src in _MODULOS.items():
     exec(compile(_src, f"<{_n}>", "exec"), _m.__dict__)
 # ═══ Fin de los módulos incluidos ═══
 
+
 import asyncio
 import io
 import json
@@ -7642,6 +7862,7 @@ import motor
 import ahorcado
 import admin
 import retos
+import decorar
 import economia
 import juegos
 import info as foxy_info
@@ -8215,7 +8436,7 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos(), *retos.grupos()):
+        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos(), *retos.grupos(), *decorar.grupos()):
             self.tree.add_command(g)
         domino.iniciar(self)
         ahorcado.iniciar(self)
