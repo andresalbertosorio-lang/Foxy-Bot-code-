@@ -1699,6 +1699,50 @@ def crash(historial, punto, explotado, mult):
         d.polygon([(x - 6, y - 14), (x - 18, y - 4), (x - 6, y - 4)], fill="#f97316")
     centrar(d, W / 2, 38, f"x{mult:.2f}", "#fca5a5" if explotado else "#bbf7d0", fuente(44), True)
     return im.convert("RGB")
+
+
+# ---------------------------------------------------------------- banners de tickets
+def _dibujar_icono(d, cx, cy, r, tipo, col):
+    """Iconos vectoriales para los tickets (sin depender de emojis del teléfono)."""
+    if tipo == "llave":
+        d.ellipse([cx - r, cy - r * .9, cx - r * .15, cy + r * .05], outline=col, width=max(4, int(r * .18)))
+        d.rectangle([cx - r * .2, cy - r * .15, cx + r, cy + r * .1], fill=col)
+        d.rectangle([cx + r * .55, cy + r * .1, cx + r * .75, cy + r * .45], fill=col)
+        d.rectangle([cx + r * .85, cy + r * .1, cx + r, cy + r * .4], fill=col)
+    elif tipo == "corazon":
+        d.ellipse([cx - r, cy - r * .6, cx, cy + r * .2], fill=col)
+        d.ellipse([cx, cy - r * .6, cx + r, cy + r * .2], fill=col)
+        d.polygon([(cx - r, cy - r * .1), (cx + r, cy - r * .1), (cx, cy + r)], fill=col)
+    elif tipo == "estrella":
+        _estrella(d, cx, cy, r, col)
+    elif tipo == "escudo":
+        d.polygon([(cx, cy - r), (cx + r * .85, cy - r * .6), (cx + r * .7, cy + r * .3), (cx, cy + r), (cx - r * .7, cy + r * .3), (cx - r * .85, cy - r * .6)], fill=col)
+        d.line([(cx, cy - r * .5), (cx, cy + r * .5)], fill="#0f172a", width=max(3, int(r * .12)))
+    elif tipo == "signo":
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=max(4, int(r * .14)))
+        centrar(d, cx, cy, "?", col, fuente(int(r * 1.4)))
+    else:
+        _simbolo(d, "estrella", cx, cy, r * .8, col)
+
+
+def banner_ticket(titulo, sub, color, icono, w=900, h=300):
+    """Banner de 900×300 para los tickets: degradado, icono, título y subtítulo."""
+    im = grad3(w, h, ["#0f172a", mezcla(color, "#0f172a", .45), "#0b1120"]).convert("RGBA")
+    d = ImageDraw.Draw(im)
+    for i in range(-h, w, 34):
+        d.line([i, 0, i + h, h], fill=(255, 255, 255, 10), width=2)
+    panel(im, [22, 22, w - 22, h - 22], 22, fill=(2, 6, 23, 150), borde=(255, 255, 255, 60))
+    cap = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(cap).ellipse([130 - 96, h // 2 - 96, 130 + 96, h // 2 + 96], fill=_rgb(color) + (120,))
+    glow = cap.filter(ImageFilter.GaussianBlur(14))
+    im.alpha_composite(glow)
+    d = ImageDraw.Draw(im)
+    d.ellipse([130 - 84, h // 2 - 84, 130 + 84, h // 2 + 84], fill="#0f172a", outline=color, width=6)
+    _dibujar_icono(d, 130, h // 2, 48, icono, color)
+    texto_mixto(im, 250, 84, titulo, 44, "#ffffff", True)
+    texto_mixto(im, 250, 150, sub, 22, "#cbd5e1")
+    texto_mixto(im, 250, 226, "FOXY BOT · TICKETS", 16, color)
+    return im.convert("RGB")
 ''',
     'economia': r'''"""Foxy Bot — economía: monedas, tienda, casino, perfil y configuración por servidor."""
 import asyncio
@@ -3476,7 +3520,7 @@ async def dueno_ver_roles(inter: discord.Interaction):
 def grupos():
     return [grupo, cmd_invitar, cmd_soporte, cmd_novedades, cmd_estadisticas, dueno]
 ''',
-    'decorar': r'''"""Foxy Bot — decorar canales: cambia el nombre de los canales que ya existen con estilos y temporadas."""
+    'decorar': r'''"""Foxy Bot — decorar canales: reescribe el nombre de los canales existentes con un estilo, una fuente y un texto propio."""
 import asyncio
 from typing import Optional
 
@@ -3489,12 +3533,11 @@ import economia as eco
 TIPOS_CANAL = tuple(getattr(discord, n) for n in ("TextChannel", "VoiceChannel") if hasattr(discord, n))
 
 
-# ---------------------------------------------------------------- alfabetos decorativos (Unicode)
-def _alfa(texto, up, lo, dig=None, excepciones=None):
-    """Traslada letras y números a otro alfabeto de Unicode; lo que no cambia se queda igual."""
-    exc = excepciones or {}
+# ---------------------------------------------------------------- alfabetos (Unicode puro: funcionan en cualquier canal)
+def _alfa(t, up, lo, dig=None, exc=None):
+    exc = exc or {}
     out = []
-    for ch in texto:
+    for ch in t:
         if ch in exc:
             out.append(exc[ch])
         elif "A" <= ch <= "Z":
@@ -3508,39 +3551,40 @@ def _alfa(texto, up, lo, dig=None, excepciones=None):
     return "".join(out)
 
 
-def negrita(t):
+def f_normal(t):
+    return t
+
+
+def f_negrita(t):
     return _alfa(t, 0x1D400, 0x1D41A, 0x1D7CE)
 
 
-def cursiva(t):
+def f_cursiva(t):
     return _alfa(t, 0x1D434, 0x1D44E, None, {"h": "ℎ"})
 
 
-def elegante(t):
+def f_negrita_cursiva(t):
+    return _alfa(t, 0x1D468, 0x1D482)
+
+
+def f_sans_negrita(t):
+    return _alfa(t, 0x1D5D4, 0x1D5EE, 0x1D7EC)
+
+
+def f_gotica(t):
     return _alfa(t, 0x1D504, 0x1D51E, None, {"C": "ℭ", "H": "ℌ", "I": "ℑ", "R": "ℜ", "Z": "ℨ"})
 
 
-def doble(t):
+def f_doble(t):
     return _alfa(t, 0x1D538, 0x1D552, 0x1D7D8, {"C": "ℂ", "H": "ℍ", "N": "ℕ", "P": "ℙ", "Q": "ℚ", "R": "ℝ", "Z": "ℤ"})
 
 
-def mono(t):
+def f_mono(t):
+    """La letra del estilo japonés que pediste: ℂ𝚑𝚊𝚝 con mayúsculas y minúsculas."""
     return _alfa(t, 0x1D670, 0x1D68A, 0x1D7F6)
 
 
-def fullwidth(t):
-    out = []
-    for ch in t:
-        if ch == " ":
-            out.append("\u3000")
-        elif "!" <= ch <= "~":
-            out.append(chr(ord(ch) - 0x21 + 0xFF01))
-        else:
-            out.append(ch)
-    return "".join(out)
-
-
-def circulos(t):
+def f_circulos(t):
     out = []
     for ch in t:
         if "A" <= ch <= "Z":
@@ -3556,82 +3600,102 @@ def circulos(t):
     return "".join(out)
 
 
-PEQUENAS = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘqʀꜱᴛᴜᴠᴡxyᴢ"))
+PEQ = dict(zip("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘqʀꜱᴛᴜᴠᴡxyᴢ"))
 
 
-def pequenas(t):
-    return "".join(PEQUENAS.get(ch.lower(), ch) for ch in t)
+def f_pequenas(t):
+    return "".join(PEQ.get(ch.lower(), ch) for ch in t)
 
 
-def tachado(t):
+def f_ancho(t):
+    out = []
+    for ch in t:
+        if ch == " ":
+            out.append("\u3000")
+        elif "!" <= ch <= "~":
+            out.append(chr(ord(ch) - 0x21 + 0xFF01))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def f_tachado(t):
     return "".join(ch + "\u0336" if ch != " " else ch for ch in t)
 
 
-ADORNOS_NAVIDAD = ["🎁", "⛄", "🔔", "🌟", "❄️", "🎄"]
-
-
-# ---------------------------------------------------------------- estilos y temporadas
-# clave: (nombre que se muestra, función(nombre_base, índice) -> nombre nuevo)
-TEMAS = {
-    "japones": ("🇯🇵 Japonés", lambda b, i: f"ネ・{mono(b)}"),
-    "japones2": ("🏯 Japonés con brackets", lambda b, i: f"『{mono(b)}』"),
-    "negrita": ("𝐍𝐞𝐠𝐫𝐢𝐭𝐚", lambda b, i: negrita(b)),
-    "cursiva": ("𝐶𝓊𝓇𝓈𝒾𝓋𝒶", lambda b, i: f"✦ {cursiva(b)} ✦"),
-    "elegante": ("𝔈𝔩𝔢𝔤𝔞𝔫𝔱𝔢", lambda b, i: f"❧ {elegante(b)}"),
-    "doble": ("𝔻𝕠𝕓𝕝𝕖", lambda b, i: f"⟪ {doble(b)} ⟫"),
-    "circulos": ("ⓒⓘⓡⓒⓤⓛⓞⓢ", lambda b, i: circulos(b)),
-    "pequenas": ("ᴘᴇqᴜᴇñᴀꜱ ᴍᴀʏúꜱᴄᴜʟᴀꜱ", lambda b, i: f"ꕥ {pequenas(b)} ꕥ"),
-    "neon": ("Ｎｅóｎ", lambda b, i: f"✦ {fullwidth(b)} ✦"),
-    "tachado": ("T̶a̶c̶h̶a̶d̶o̶", lambda b, i: tachado(b)),
-    "cyberpunk": ("⟦ Cyberpunk ⟧", lambda b, i: f"⟦ {mono(b)} ⟧"),
-    "romano": ("⚜ Romano", lambda b, i: f"⚜ {negrita(b)} ⚜"),
-    "navidad": ("🎄 Navidad", lambda b, i: f"{ADORNOS_NAVIDAD[i % len(ADORNOS_NAVIDAD)]} {negrita(b)} {ADORNOS_NAVIDAD[(i + 3) % len(ADORNOS_NAVIDAD)]}"),
-    "halloween": ("🎃 Halloween", lambda b, i: f"🎃 {elegante(b)} 🦇"),
-    "san_valentin": ("💘 San Valentín", lambda b, i: f"💖 {cursiva(b)} 💌"),
-    "amistad": ("🤝 Día de la amistad", lambda b, i: f"🤝 {doble(b)} ✨"),
-    "verano": ("☀️ Verano", lambda b, i: f"☀️ {circulos(b)} 🌴"),
-    "otono": ("🍂 Otoño", lambda b, i: f"🍂 {cursiva(b)} 🍁"),
-    "primavera": ("🌸 Primavera", lambda b, i: f"🌸 {pequenas(b)} 🌷"),
-    "gaming": ("🎮 Gaming", lambda b, i: f"🎮 {negrita(b)} 🕹️"),
+FUENTES = {
+    "normal": ("Normal", f_normal), "negrita": ("𝐍𝐞𝐠𝐫𝐢𝐭𝐚", f_negrita), "cursiva": ("𝐶𝓊𝓇𝓈𝒾𝓋𝒶", f_cursiva),
+    "negrita_cursiva": ("𝑵𝒆𝒈𝒓𝒊𝒕𝒂 𝒄𝒖𝒓𝒔𝒊𝒗𝒂", f_negrita_cursiva), "sans_negrita": ("𝗦𝗮𝗻𝘀 𝗻𝗲𝗴𝗿𝗶𝘁𝗮", f_sans_negrita),
+    "gotica": ("𝔊𝔬𝔱𝔦𝔠𝔞", f_gotica), "doble": ("𝔻𝕠𝕓𝕝𝕖", f_doble), "mono": ("𝙼𝚘𝚗𝚘", f_mono),
+    "circulos": ("ⓒⓘⓡⓒⓤⓛⓞⓢ", f_circulos), "pequenas": ("ᴘᴇqᴜᴇñᴀꜱ", f_pequenas), "ancho": ("Ａｎｃｈｏ", f_ancho),
+    "tachado": ("T̶a̶c̶h̶a̶d̶o̶", f_tachado),
 }
-ESTILO_OPC = [app_commands.Choice(name="Original (restaurar nombres)", value="original")] + \
-    [app_commands.Choice(name=n, value=k) for k, (n, _) in TEMAS.items()]
 
 
-def nombre_nuevo(base, estilo, i):
-    if estilo == "original":
-        return base
-    return TEMAS[estilo][1](base, i)[:100]
+# ---------------------------------------------------------------- estilos temáticos
+# clave: (nombre, fuente por defecto, prefijo, sufijo, adornos que rotan por canal)
+ESTILOS = {
+    "ninguno": ("Sin estilo", "normal", "", "", None),
+    "japones": ("🇯🇵 Japonés", "mono", "ネ・", "", None),
+    "japones_brackets": ("🏯 Japonés con brackets", "mono", "『", "』", None),
+    "cyberpunk": ("⟦ Cyberpunk ⟧", "mono", "⟦ ", " ⟧", None),
+    "romano": ("⚜ Romano", "negrita", "⚜ ", " ⚜", None),
+    "neon": ("✦ Neón", "ancho", "✦ ", " ✦", None),
+    "navidad": ("🎄 Navidad", "negrita", "", "", ["🎁", "⛄", "🔔", "🌟", "❄️", "🎄"]),
+    "halloween": ("🎃 Halloween", "gotica", "🎃 ", " 🦇", None),
+    "san_valentin": ("💘 San Valentín", "cursiva", "💖 ", " 💌", None),
+    "amistad": ("🤝 Día de la amistad", "doble", "🤝 ", " ✨", None),
+    "verano": ("☀️ Verano", "circulos", "☀️ ", " 🌴", None),
+    "otono": ("🍂 Otoño", "cursiva", "🍂 ", " 🍁", None),
+    "primavera": ("🌸 Primavera", "pequenas", "🌸 ", " 🌷", None),
+    "gaming": ("🎮 Gaming", "mono", "🎮 ", " 🕹️", None),
+}
+FUENTE_OPC = [app_commands.Choice(name=n, value=k) for k, (n, _) in FUENTES.items()]
+ESTILO_OPC = [app_commands.Choice(name=v[0], value=k) for k, v in ESTILOS.items()]
+
+
+def nombre_nuevo(base, estilo, fuente, i):
+    """Nombre final de un canal: texto + fuente + estilo (la fuente elegida manda sobre la del estilo)."""
+    nombre, fdef, pre, suf, adornos = ESTILOS[estilo]
+    f = FUENTES[fuente or fdef][1]
+    if adornos:
+        pre, suf = adornos[i % len(adornos)] + " ", " " + adornos[(i + 3) % len(adornos)]
+    return (pre + f(base) + suf)[:100]
 
 
 def _canales(guild):
-    cs = [c for c in guild.channels if isinstance(c, TIPOS_CANAL)]
-    return sorted(cs, key=lambda c: (c.category_id or 0, c.position))
+    return sorted([c for c in guild.channels if isinstance(c, TIPOS_CANAL)], key=lambda c: (c.category_id or 0, c.position))
 
 
 # ---------------------------------------------------------------- comandos
-@app_commands.command(name="decorar-canales", description="Cambia el nombre de los canales con un estilo o temporada (no crea canales)")
+@app_commands.command(name="decorar-canales", description="Reescribe el nombre de los canales con un estilo, una fuente y un texto")
 @app_commands.guild_only()
-@app_commands.describe(estilo="Estilo o temporada", cuantos="Cuántos canales decorar (vacío = todos)")
-@app_commands.choices(estilo=ESTILO_OPC)
-async def cmd_decorar(inter: discord.Interaction, estilo: app_commands.Choice[str],
-                      cuantos: Optional[app_commands.Range[int, 1, 500]] = None):
+@app_commands.describe(cuantos="Cuántos canales cambiar (vacío = todos)", estilo="Estilo o temporada",
+                       fuente="Letra (vacío = la del estilo)", texto="Nuevo texto. Usa {n} para numerar (ej. «Chat {n}»)")
+@app_commands.choices(estilo=ESTILO_OPC, fuente=FUENTE_OPC)
+async def cmd_decorar(inter: discord.Interaction, cuantos: Optional[app_commands.Range[int, 1, 500]] = None,
+                      estilo: Optional[app_commands.Choice[str]] = None, fuente: Optional[app_commands.Choice[str]] = None,
+                      texto: Optional[str] = None):
     if not await admin.admin_ok(inter):
         return
-    canales = _canales(inter.guild)[:cuantos] if cuantos else _canales(inter.guild)
+    canales = _canales(inter.guild)
+    canales = canales[:cuantos] if cuantos else canales
     if not canales:
-        return await inter.response.send_message("No hay canales de texto o voz para decorar.", ephemeral=True)
+        return await inter.response.send_message("No hay canales de texto o voz para cambiar.", ephemeral=True)
+    est = estilo.value if estilo else "ninguno"
+    fue = fuente.value if fuente else None
     await inter.response.defer(ephemeral=True)
     orig = eco.cfg(inter.guild_id).setdefault("canales_orig", {})
     for c in canales:
         orig.setdefault(str(c.id), c.name)
     ok, fallos, sin_permiso = 0, 0, False
     for i, c in enumerate(canales):
-        nuevo = nombre_nuevo(orig[str(c.id)], estilo.value, i)
+        base = (texto.replace("{n}", str(i + 1)) if texto else orig[str(c.id)]).strip() or orig[str(c.id)]
+        nuevo = nombre_nuevo(base, est, fue, i)
         if nuevo == c.name:
             continue
         try:
-            await c.edit(name=nuevo, reason=f"Decoración de Foxy: {estilo.name}")
+            await c.edit(name=nuevo, reason=f"Foxy: {ESTILOS[est][0]}")
             ok += 1
         except discord.Forbidden:
             sin_permiso = True
@@ -3640,13 +3704,14 @@ async def cmd_decorar(inter: discord.Interaction, estilo: app_commands.Choice[st
             fallos += 1
         await asyncio.sleep(0.8)
     eco.guardar()
-    aviso = "\n⚠️ Me falta el permiso **Gestionar canales**. Dáselo al rol de Foxy." if sin_permiso else ""
-    await inter.followup.send(f"✅ **{ok}** canales decorados con **{estilo.name}**. Fallaron {fallos}.{aviso}\n"
-                              "Discord limita los cambios de nombre: si decoras muchos, algunos tardan unos minutos.", ephemeral=True)
-    await eco.log_admin(inter, f"decoró {ok} canales con {estilo.name}")
+    aviso = "\n⚠️ Me falta el permiso **Gestionar canales**." if sin_permiso else ""
+    await inter.followup.send(f"✅ **{ok}** canales reescritos · estilo **{ESTILOS[est][0]}**"
+                              f"{' · fuente ' + FUENTES[fue][0] if fue else ''}. Fallaron {fallos}.{aviso}\n"
+                              "Discord limita los cambios: si son muchos, algunos tardan unos minutos.", ephemeral=True)
+    await eco.log_admin(inter, f"reescribió {ok} canales ({ESTILOS[est][0]})")
 
 
-@app_commands.command(name="decorar-canales-restaurar", description="Vuelve a poner los nombres originales de los canales decorados")
+@app_commands.command(name="decorar-canales-restaurar", description="Vuelve a poner los nombres originales de los canales")
 @app_commands.guild_only()
 async def cmd_restaurar(inter: discord.Interaction):
     if not await admin.admin_ok(inter):
@@ -3659,7 +3724,7 @@ async def cmd_restaurar(inter: discord.Interaction):
     for c in _canales(inter.guild):
         if str(c.id) in orig and orig[str(c.id)] != c.name:
             try:
-                await c.edit(name=orig[str(c.id)], reason="Restaurar nombres originales (Foxy)")
+                await c.edit(name=orig[str(c.id)], reason="Foxy: nombres originales")
                 ok += 1
             except discord.HTTPException:
                 pass
@@ -3669,16 +3734,17 @@ async def cmd_restaurar(inter: discord.Interaction):
     await inter.followup.send(f"♻️ **{ok}** canales volvieron a su nombre original.", ephemeral=True)
 
 
-@app_commands.command(name="decorar-canales-previa", description="Mira todos los estilos aplicados a un nombre de ejemplo")
+@app_commands.command(name="decorar-canales-previa", description="Mira cómo quedan todos los estilos y letras con un texto")
 @app_commands.guild_only()
-@app_commands.describe(nombre="Nombre de ejemplo (por defecto: chat-staff)")
-async def cmd_previa_canales(inter: discord.Interaction, nombre: Optional[str] = None):
+@app_commands.describe(texto="Texto de ejemplo (por defecto: Chat Staff)")
+async def cmd_previa_canales(inter: discord.Interaction, texto: Optional[str] = None):
     if not await admin.admin_ok(inter):
         return
-    base = (nombre or "chat-staff")[:40]
-    lineas = [f"**{etiqueta}**\n{fn(base, 1)}" for _, (etiqueta, fn) in TEMAS.items()]
-    texto = "\n".join(lineas)
-    partes = [texto[i:i + 3900] for i in range(0, len(texto), 3900)]
+    base = (texto or "Chat Staff")[:40]
+    lineas = [f"**{v[0]}**\n{nombre_nuevo(base, k, None, 1)}" for k, v in ESTILOS.items()]
+    lineas += [f"**Letra {v[0]}**\n{v[1](base)}" for v in FUENTES.values()]
+    texto_total = "\n".join(lineas)
+    partes = [texto_total[i:i + 3900] for i in range(0, len(texto_total), 3900)]
     await inter.response.send_message(embed=discord.Embed(title=f"🎨 Estilos para «{base}»", description=partes[0], color=eco.NARANJA), ephemeral=True)
     for p in partes[1:]:
         await inter.followup.send(p, ephemeral=True)
@@ -3686,6 +3752,207 @@ async def cmd_previa_canales(inter: discord.Interaction, nombre: Optional[str] =
 
 def grupos():
     return [cmd_decorar, cmd_restaurar, cmd_previa_canales]
+''',
+    'tickets': r'''"""Foxy Bot — sistema de tickets: menú con categorías, un canal privado por ticket y cierre con botón."""
+import asyncio
+import io
+import time
+from typing import Optional
+
+import discord
+from discord import app_commands
+
+import admin
+import arte
+import economia as eco
+
+CATEGORIAS = {
+    "soporte": ("🛠️ Soporte General", "Problemas con el servidor, cuentas o el bot.", "#38bdf8", "llave",
+                "Explica tu problema con el mayor detalle posible. El equipo te responderá en este canal."),
+    "donar": ("💎 Donar algo", "Quieres apoyar el servidor con una donación.", "#f472b6", "corazon",
+              "Indica qué quieres donar y cómo prefieres hacerlo. Te diremos los siguientes pasos."),
+    "postulacion": ("📝 Postulación", "Quieres unirte al equipo del servidor.", "#a78bfa", "estrella",
+                    "Cuéntanos tu experiencia, tu disponibilidad y por qué quieres entrar al equipo."),
+    "reportar": ("🚨 Reportar usuario", "Alguien incumplió las reglas del servidor.", "#f87171", "escudo",
+                 "Menciona a la persona, cuándo pasó y adjunta pruebas (capturas o enlaces)."),
+    "dudas": ("❓ Dudas", "Preguntas sobre reglas, eventos o funciones.", "#facc15", "signo",
+              "Escribe tu duda y el equipo te responderá cuando pueda."),
+}
+
+
+def _cfg(gid):
+    return eco.cfg(gid).setdefault("tickets", {"activo": False, "menu_canal": None, "categoria": None, "menu_msg": None, "abiertos": {}})
+
+
+def _archivo(im, nombre):
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    b.seek(0)
+    return discord.File(b, filename=nombre)
+
+
+def _menu_embed(gid):
+    lista = "\n".join(f"**{v[0]}** — {v[1]}" for v in CATEGORIAS.values())
+    e = discord.Embed(title="🦊 Centro de ayuda", color=eco.color(gid),
+                      description=f"Elige una categoría en el menú de abajo y se abrirá un **canal privado** solo para ti y el equipo.\n\n{lista}")
+    e.set_image(url="attachment://tickets.png")
+    return e
+
+
+class SelectTicket(discord.ui.Select):
+    """Menú persistente: sobrevive a reinicios del bot."""
+
+    def __init__(self):
+        super().__init__(placeholder="📂 Elige una categoría para abrir tu ticket", custom_id="ticket:menu", row=0,
+                         options=[discord.SelectOption(label=v[0], value=k, description=v[1][:100]) for k, v in CATEGORIAS.items()])
+
+    async def callback(self, inter):
+        await crear_ticket(inter, self.values[0])
+
+
+class VistaMenu(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(SelectTicket())
+
+
+class BtnCerrar(discord.ui.Button):
+    def __init__(self):
+        super().__init__(label="🔒 Cerrar ticket", style=discord.ButtonStyle.danger, custom_id="ticket:cerrar", row=0)
+
+    async def callback(self, inter):
+        t = _cfg(inter.guild_id)
+        info = t["abiertos"].get(str(inter.channel_id))
+        if not info:
+            return await inter.response.send_message("Este canal no es un ticket.", ephemeral=True)
+        if inter.user.id != info["uid"] and not inter.permissions.manage_channels:
+            return await inter.response.send_message("Solo quien abrió el ticket o el equipo puede cerrarlo.", ephemeral=True)
+        t["abiertos"].pop(str(inter.channel_id), None)
+        eco.guardar()
+        await inter.response.send_message("🔒 Este ticket se cerrará en 5 segundos. ¡Gracias por escribirnos!")
+        await asyncio.sleep(5)
+        try:
+            await inter.channel.delete(reason=f"Ticket cerrado por {inter.user}")
+        except discord.HTTPException:
+            pass
+
+
+class VistaTicket(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(BtnCerrar())
+
+
+async def crear_ticket(inter, clave):
+    gid = inter.guild_id
+    t = _cfg(gid)
+    if not t["activo"]:
+        return await inter.response.send_message("Los tickets están desactivados en este servidor.", ephemeral=True)
+    for cid, info in t["abiertos"].items():
+        if info["uid"] == inter.user.id:
+            return await inter.response.send_message(f"Ya tienes un ticket abierto: <#{cid}>", ephemeral=True)
+    cat = inter.guild.get_channel(t["categoria"]) if t["categoria"] else None
+    if cat is None:
+        return await inter.response.send_message("La categoría de tickets ya no existe. Avisa a un administrador.", ephemeral=True)
+    await inter.response.defer(ephemeral=True)
+    nombre_cat, desc, color, icono, instruccion = CATEGORIAS[clave]
+    permisos = {
+        inter.guild.default_role: discord.PermissionOverwrite(view_channel=False),
+        inter.user: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, attach_files=True),
+        inter.guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
+    }
+    nombre = f"ticket-{clave}-{inter.user.name}".lower().replace(" ", "-")[:100]
+    try:
+        canal = await inter.guild.create_text_channel(nombre, category=cat, overwrites=permisos, reason=f"Ticket de {inter.user}")
+    except discord.Forbidden:
+        return await inter.followup.send("No tengo permiso para crear canales en esa categoría (revisa **Gestionar canales**).", ephemeral=True)
+    t["abiertos"][str(canal.id)] = {"uid": inter.user.id, "cat": clave, "t": int(time.time())}
+    eco.guardar()
+    e = discord.Embed(title=nombre_cat, color=color, description=f"{desc}\n\n**¿Qué escribir?** {instruccion}\n\n"
+                      "Cuando tu duda esté resuelta, pulsa **🔒 Cerrar ticket**.")
+    e.set_image(url="attachment://ticket.png")
+    e.set_footer(text=f"Abierto por {inter.user.display_name}")
+    await canal.send(content=f"{inter.user.mention} · el equipo revisará tu ticket.", embed=e,
+                     file=_archivo(arte.banner_ticket(nombre_cat[2:], desc[:44], color, icono), "ticket.png"), view=VistaTicket())
+    await inter.followup.send(f"✅ Tu ticket está listo: {canal.mention}", ephemeral=True)
+
+
+async def publicar_menu(canal, gid):
+    """Publica (o reemplaza) el menú de tickets en el canal indicado."""
+    t = _cfg(gid)
+    if t.get("menu_msg") and t.get("menu_canal"):
+        try:
+            viejo = await canal.guild.fetch_channel(t["menu_canal"])
+            await (await viejo.fetch_message(t["menu_msg"])).delete()
+        except Exception:
+            pass
+    msg = await canal.send(embed=_menu_embed(gid), file=_archivo(arte.banner_ticket("Centro de ayuda", "Elige una categoría y abre tu ticket", "#f97316", "estrella"), "tickets.png"),
+                           view=VistaMenu())
+    t["menu_canal"], t["menu_msg"] = canal.id, msg.id
+    eco.guardar()
+    return msg
+
+
+# ---------------------------------------------------------------- comandos
+tickets_grupo = app_commands.Group(name="tickets", description="Sistema de tickets: menú con categorías y canales privados", guild_only=True)
+
+
+@tickets_grupo.command(name="activar", description="Activa los tickets: elige el canal del menú y la categoría donde se crean")
+@app_commands.describe(canal="Canal donde se publica el menú", categoria="Categoría donde se crean los tickets")
+async def tickets_activar(inter: discord.Interaction, canal: discord.TextChannel, categoria: discord.CategoryChannel):
+    if not await admin.admin_ok(inter):
+        return
+    t = _cfg(inter.guild_id)
+    t["categoria"] = categoria.id
+    t["activo"] = True
+    await inter.response.defer(ephemeral=True)
+    try:
+        await publicar_menu(canal, inter.guild_id)
+    except discord.Forbidden:
+        t["activo"] = False
+        eco.guardar()
+        return await inter.followup.send(f"No puedo escribir en {canal.mention}. Dame permisos de ver y enviar mensajes ahí.", ephemeral=True)
+    await inter.followup.send(f"✅ Tickets activados. Menú en {canal.mention}, tickets en **{categoria.name}**.", ephemeral=True)
+    await eco.log_admin(inter, f"activó los tickets en {canal.mention}")
+
+
+@tickets_grupo.command(name="desactivar", description="Desactiva los tickets y quita el menú")
+async def tickets_desactivar(inter: discord.Interaction):
+    if not await admin.admin_ok(inter):
+        return
+    t = _cfg(inter.guild_id)
+    t["activo"] = False
+    if t.get("menu_msg") and t.get("menu_canal"):
+        try:
+            canal = await inter.guild.fetch_channel(t["menu_canal"])
+            await (await canal.fetch_message(t["menu_msg"])).delete()
+        except Exception:
+            pass
+    t["menu_msg"] = None
+    eco.guardar()
+    await inter.response.send_message("🔒 Tickets desactivados. Los tickets que ya están abiertos siguen funcionando hasta que se cierren.", ephemeral=True)
+
+
+@tickets_grupo.command(name="estado", description="Muestra la configuración de los tickets")
+async def tickets_estado(inter: discord.Interaction):
+    if not await admin.admin_ok(inter):
+        return
+    t = _cfg(inter.guild_id)
+    txt = (f"Estado: **{'activo' if t['activo'] else 'desactivado'}**\n"
+           f"Menú: {f'<#{t['menu_canal']}>' if t['menu_canal'] else 'sin configurar'}\n"
+           f"Categoría: {f'<#{t['categoria']}>' if t['categoria'] else 'sin configurar'}\n"
+           f"Tickets abiertos: **{len(t['abiertos'])}**")
+    await inter.response.send_message(embed=discord.Embed(title="🎫 Tickets", description=txt, color=eco.color(inter.guild_id)), ephemeral=True)
+
+
+def registrar(bot):
+    """Vuelve a enganchar el menú y los botones tras reiniciar el bot."""
+    bot.add_view(VistaMenu())
+    bot.add_view(VistaTicket())
+
+
+def grupos():
+    return [tickets_grupo]
 ''',
     'retos': r'''"""Foxy Bot — retos asíncronos: tres en raya por turnos, sin límite de tiempo."""
 import random
@@ -7863,6 +8130,7 @@ import ahorcado
 import admin
 import retos
 import decorar
+import tickets
 import economia
 import juegos
 import info as foxy_info
@@ -8436,13 +8704,14 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos(), *retos.grupos(), *decorar.grupos()):
+        for g in (foxy, ajedrez, entrenador, config_grp, *domino.grupos(), *ahorcado.grupos(), *juegos.grupos(), *economia.grupos(), *admin.grupos(), *retos.grupos(), *decorar.grupos(), *tickets.grupos()):
             self.tree.add_command(g)
         domino.iniciar(self)
         ahorcado.iniciar(self)
         juegos.iniciar(self)
         cargar_partidas()
         retos.registrar(self)
+        tickets.registrar(self)
         await self.tree.sync()
         revisar_timeouts.start()
         rotar_estado.start()
