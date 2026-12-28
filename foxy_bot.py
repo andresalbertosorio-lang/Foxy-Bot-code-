@@ -3938,10 +3938,10 @@ async def tickets_estado(inter: discord.Interaction):
     if not await admin.admin_ok(inter):
         return
     t = _cfg(inter.guild_id)
-    txt = (f"Estado: **{'activo' if t['activo'] else 'desactivado'}**\n"
-           f"Menú: {f'<#{t['menu_canal']}>' if t['menu_canal'] else 'sin configurar'}\n"
-           f"Categoría: {f'<#{t['categoria']}>' if t['categoria'] else 'sin configurar'}\n"
-           f"Tickets abiertos: **{len(t['abiertos'])}**")
+    menu = f"<#{t['menu_canal']}>" if t["menu_canal"] else "sin configurar"
+    cat = f"<#{t['categoria']}>" if t["categoria"] else "sin configurar"
+    estado = "activo" if t["activo"] else "desactivado"
+    txt = (f"Estado: **{estado}**\nMenú: {menu}\nCategoría: {cat}\nTickets abiertos: **{len(t['abiertos'])}**")
     await inter.response.send_message(embed=discord.Embed(title="🎫 Tickets", description=txt, color=eco.color(inter.guild_id)), ephemeral=True)
 
 
